@@ -76,20 +76,24 @@ class RSSReader:
         
         # Add default feeds
         default_feeds = [
-            "https://braziljournal.com/feed/",
+            "https://braziljournal.com/feed",
         ]
         
         for feed_url in default_feeds:
             self.add_feed(feed_url)
     
     def save_read_status(self):
-        """Save the read status and summaries of all items to a JSON file."""
+        """Save the read status, summaries, titles, and links of all items to a JSON file."""
         try:
             item_data = {}
             for item in self.feed_items:
                 item_data[item.id] = {
                     'is_read': item.is_read,
-                    'summary': item.summary
+                    'summary': item.summary,
+                    'title': item.title,
+                    'link': item.link,
+                    'source': item.source,
+                    'published': item.published
                 }
             
             with open(self.storage_file, 'w', encoding='utf-8') as f:
@@ -98,7 +102,7 @@ class RSSReader:
             print(f"Error saving data: {e}")
     
     def load_read_status(self):
-        """Load the saved read status and summaries from JSON file."""
+        """Load the saved item data including read status, summaries, titles, and links from JSON file."""
         try:
             if os.path.exists(self.storage_file):
                 with open(self.storage_file, 'r', encoding='utf-8') as f:
