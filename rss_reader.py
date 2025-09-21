@@ -363,17 +363,15 @@ def main():
     root = tk.Tk()
     app = RSSReader(root)
     
-    # Add some sample RSS feeds for demonstration
-    sample_feeds = [
-        "https://feeds.bbci.co.uk/news/rss.xml",  # BBC News
-        "https://rss.cnn.com/rss/edition.rss",    # CNN
-        "https://feeds.feedburner.com/oreilly/radar"  # O'Reilly Radar
+    # Default feeds to load on startup
+    default_feeds = [
+        "https://macmagazine.com.br/feed/",  # MacMagazine RSS
     ]
     
-    # Uncomment the next lines to automatically add sample feeds
-    # for feed_url in sample_feeds:
-    #     app.feed_url_var.set(feed_url)
-    #     app.add_feed()
+    # Add default feeds automatically
+    for feed_url in default_feeds:
+        app.feed_url_var.set(feed_url)
+        app.add_feed()
     
     root.mainloop()
 

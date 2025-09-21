@@ -56,9 +56,14 @@ A simple Python GUI application for reading multiple RSS feeds with the ability 
    - Use the **"Hide read items"** checkbox to filter the view
    - Click **"Refresh All"** to update all feeds
 
-## Sample RSS Feeds
+## Default Feed
 
-Here are some popular RSS feeds you can try:
+The application automatically loads **MacMagazine** RSS feed on startup:
+- **MacMagazine**: `https://macmagazine.com.br/feed/`
+
+## Additional RSS Feeds
+
+Here are some other popular RSS feeds you can add:
 
 - **BBC News**: `https://feeds.bbci.co.uk/news/rss.xml`
 - **CNN**: `https://rss.cnn.com/rss/edition.rss`
