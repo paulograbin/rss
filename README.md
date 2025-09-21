@@ -15,6 +15,8 @@ A simple Python GUI application for reading multiple RSS feeds with the ability 
 - **Open Links**: Double-click or right-click to open articles in your browser
 - **Refresh Feeds**: Update all feeds to get the latest posts
 - **Real-time Counters**: See total posts and unread count at a glance
+- **Persistent Storage**: Read status is automatically saved and restored between app sessions
+- **Modern UI**: Clean, modern interface with emoji icons and professional styling
 
 ## Requirements
 
@@ -78,8 +80,9 @@ The application uses background threads for fetching RSS feeds to prevent the UI
 
 ### Data Storage
 - Feed items are stored in memory during the session
-- Read status is maintained until the application is closed
-- No persistent storage (data is lost when application closes)
+- Read status is automatically saved to `rss_reader_data.json` file
+- Persistent storage preserves read status between app sessions
+- Data is saved immediately when items are marked as read/unread
 
 ### Error Handling
 - Network timeouts and connection errors
@@ -96,9 +99,9 @@ The application uses background threads for fetching RSS feeds to prevent the UI
 ## Future Enhancements
 
 Potential improvements for future versions:
-- Persistent storage of feeds and read status
 - Feed categories and filtering
 - Search functionality
 - Automatic refresh intervals
 - Export/import of feed lists
 - Dark mode theme
+- Persistent storage of feed URLs (currently only read status is saved)

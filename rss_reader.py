@@ -12,6 +12,9 @@ from datetime import datetime
 from urllib.parse import urlparse
 import threading
 import webbrowser
+import json
+import os
+import hashlib
 
 
 class FeedItem:
@@ -24,7 +27,13 @@ class FeedItem:
         self.source = source
         self.description = description
         self.is_read = False
-        self.id = f"{source}_{link}"  # Unique identifier
+        self.id = self.generate_unique_id()  # Unique identifier
+    
+    def generate_unique_id(self):
+        """Generate a unique identifier for this feed item."""
+        # Create a hash based on link and title for uniqueness
+        content = f"{self.link}_{self.title}_{self.source}"
+        return hashlib.md5(content.encode('utf-8')).hexdigest()
 
 
 class RSSReader:
@@ -43,9 +52,55 @@ class RSSReader:
         self.feeds = []  # List of feed URLs
         self.feed_items = []  # List of FeedItem objects
         self.filtered_items = []  # Items currently displayed
+        self.storage_file = "rss_reader_data.json"  # Storage file for persistence
+        
+        # Load saved read status
+        self.load_read_status()
         
         self.setup_ui()
+        
+        # Bind window close event to save data
+        self.root.protocol("WM_DELETE_WINDOW", self.on_closing)
+        
         self.update_display()
+    
+    def save_read_status(self):
+        """Save the read status of all items to a JSON file."""
+        try:
+            # Create a dictionary of read items (item_id: is_read)
+            read_status = {}
+            for item in self.feed_items:
+                read_status[item.id] = item.is_read
+            
+            # Save to JSON file
+            with open(self.storage_file, 'w', encoding='utf-8') as f:
+                json.dump(read_status, f, indent=2)
+                
+        except Exception as e:
+            print(f"Error saving read status: {e}")
+    
+    def load_read_status(self):
+        """Load the saved read status from JSON file."""
+        try:
+            if os.path.exists(self.storage_file):
+                with open(self.storage_file, 'r', encoding='utf-8') as f:
+                    self.saved_read_status = json.load(f)
+            else:
+                self.saved_read_status = {}
+        except Exception as e:
+            print(f"Error loading read status: {e}")
+            self.saved_read_status = {}
+    
+    def apply_saved_read_status(self):
+        """Apply the saved read status to newly loaded items."""
+        for item in self.feed_items:
+            if item.id in self.saved_read_status:
+                item.is_read = self.saved_read_status[item.id]
+    
+    def on_closing(self):
+        """Handle window closing event - save data before closing."""
+        self.save_read_status()
+        self.root.destroy()
     
     def setup_styles(self):
         """Set up modern styling for the application."""
@@ -278,6 +333,7 @@ class RSSReader:
         self.feed_url_var.set('')
         self.add_feed_btn.config(state='normal')
         self.status_var.set(f"Added feed: {url} ({item_count} items)")
+        self.apply_saved_read_status()  # Apply saved read status to new items
         self.update_display()
         
     def _add_feed_error(self, url, error):
@@ -339,6 +395,7 @@ class RSSReader:
         """Complete refresh in main thread."""
         self.refresh_btn.config(state='normal')
         self.status_var.set(f"Refresh complete. {new_count} new items.")
+        self.apply_saved_read_status()  # Apply saved read status to new items
         self.update_display()
         
     def update_display(self):
@@ -398,6 +455,7 @@ class RSSReader:
         item = self.get_selected_item()
         if item:
             item.is_read = True
+            self.save_read_status()  # Save immediately
             self.update_display()
             
     def mark_selected_as_unread(self):
@@ -405,6 +463,7 @@ class RSSReader:
         item = self.get_selected_item()
         if item:
             item.is_read = False
+            self.save_read_status()  # Save immediately
             self.update_display()
             
     def open_selected_link(self):
@@ -418,6 +477,7 @@ class RSSReader:
         item = self.get_selected_item()
         if item:
             item.is_read = True
+            self.save_read_status()  # Save immediately
             self.update_display()
             if item.link:
                 webbrowser.open(item.link)
