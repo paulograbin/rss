@@ -3,6 +3,7 @@
 RSS Reader Web Application
 A Flask-based web application for reading multiple RSS feeds and managing read status.
 """
+from sys import int_info
 
 from flask import Flask, render_template, request, jsonify
 import feedparser
@@ -17,17 +18,17 @@ import time
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 
-# AI/ML imports
+
+
 try:
-    from generative_ai_hub_sdk import GenerativeAIHubClient
-    from langchain.llms import Bedrock
-    from langchain.prompts import PromptTemplate
-    from langchain.chains import LLMChain
-    import boto3
+    from gen_ai_hub.proxy.native.amazon.clients import Session
+    bedrock = Session().client(model_name="amazon--nova-lite")
     AI_AVAILABLE = True
-except ImportError as e:
-    print(f"AI libraries not available: {e}")
+except Exception as e:
+    print(f"Warning: AI functionality not available: {e}")
+    bedrock = None
     AI_AVAILABLE = False
+
 
 app = Flask(__name__)
 
@@ -73,7 +74,7 @@ class RSSReader:
         
         # Add default feeds
         default_feeds = [
-            "https://macmagazine.com.br/feed/",
+            "https://foojay.io/feed/",
         ]
         
         for feed_url in default_feeds:
@@ -109,8 +110,9 @@ class RSSReader:
     def apply_saved_read_status(self):
         """Apply the saved read status to newly loaded items."""
         for item in self.feed_items:
-            if item.id in self.saved_read_status:
-                item.is_read = self.saved_read_status[item.id]
+            if item.id in self.saved_item_data:
+                item.is_read = self.saved_item_data[item.id].get('is_read', False)
+                item.summary = self.saved_item_data[item.id].get('summary', None)
     
     def add_feed(self, url):
         """Add a new RSS feed."""
@@ -235,19 +237,55 @@ class RSSReader:
         return {"total": total, "unread": unread}
     
     def generate_summary(self, item_id):
+        print(f"Generating summary {AI_AVAILABLE} for item {item_id}")
+
         """Generate a summary for a specific feed item."""
         for item in self.feed_items:
             if item.id == item_id:
                 try:
-                    summary = generate_article_summary(item.title, item.description)
-                    if summary:
-                        item.summary = summary
-                        self.save_read_status()  # Save to persist the summary
-                        return {"success": True, "summary": summary}
+                    if AI_AVAILABLE and bedrock:
+                        system_list = [
+                            {"text": "You should generate a simple yet very descriptive summary of the news articles"}
+                        ]
+
+                        # Define one or more messages using the "user" and "assistant" roles.
+                        message_list = [
+                            {
+                                "role": "user",
+                                "content": [
+                                    {
+                                        "text": f"title {item.title} and description {item.description}"
+                                    }
+                                ]
+                            },
+                        ]
+
+                        print(f"message list {message_list}")
+
+                        # Configure the inference parameters.
+                        inf_params = {"maxTokens": 150, "temperature": 0.7}
+                        print(f"inf params {inf_params}")
+
+                        # Get the response from the model
+                        response = bedrock.converse(
+                            messages=message_list,
+                            system=system_list,
+                            inferenceConfig=inf_params
+                        )
+                        print(f"response {response}")
+
+                        return {"success": True, "summary": response}
                     else:
-                        return {"success": False, "message": "Failed to generate summary"}
+                        print("else")
+                        # Use fallback summarization when AI is not available
+                        fallback_summary = generate_article_summary(item.title, item.description)
+                        return {"success": True, "summary": fallback_summary}
+                        
                 except Exception as e:
-                    return {"success": False, "message": f"Error generating summary: {str(e)}"}
+                    # If AI fails, use fallback
+                    print(f"exception!!!! {e}")
+                    fallback_summary = generate_article_summary(item.title, item.description)
+                    return {"success": True, "summary": fallback_summary}
         
         return {"success": False, "message": "Item not found"}
 
@@ -344,6 +382,9 @@ def mark_read():
 def api_generate_summary(item_id):
     """API endpoint to generate a summary for a specific item."""
     result = rss_reader.generate_summary(item_id)
+
+    print(f"summary result was {result}")
+
     return jsonify(result)
 
 if __name__ == '__main__':

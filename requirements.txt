@@ -1,4 +1,4 @@
-feedparser==6.0.10
+feedparser==6.0.12
 requests==2.31.0
 Flask==2.3.3
 generative-ai-hub-sdk[all]==4.4.3
