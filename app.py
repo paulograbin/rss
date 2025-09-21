@@ -286,11 +286,8 @@ class RSSReader:
                             },
                         ]
 
-                        print(f"message list {message_list}")
-
                         # Configure the inference parameters.
-                        inf_params = {"maxTokens": 150, "temperature": 0.7}
-                        print(f"inf params {inf_params}")
+                        inf_params = {"maxTokens": 500, "temperature": 0.7}
 
                         # Get the response from the model
                         response = bedrock.converse(
@@ -298,9 +295,11 @@ class RSSReader:
                             system=system_list,
                             inferenceConfig=inf_params
                         )
-                        print(f"response {response}")
+                        print(f"summary for {item.title}, {item.description}")
+                        print("")
+                        print(f"generated summary {response['output']['message']['content'][0]['text']}")
 
-                        return {"success": True, "summary": response}
+                        return {"success": True, "summary": response['output']['message']['content'][0]['text']}
                     else:
                         print("else")
                         # Use fallback summarization when AI is not available
@@ -351,11 +350,6 @@ def create_simple_summary(content):
     
     return '. '.join(summary_sentences) + '.' if summary_sentences else "No summary available."
 
-def setup_ai_client():
-    """Setup AI client when proper credentials are available."""
-    # This function would setup the Generative AI Hub SDK client
-    # when proper configuration and credentials are provided
-    pass
 
 # Initialize the RSS reader
 rss_reader = RSSReader()
@@ -408,8 +402,6 @@ def mark_read():
 def api_generate_summary(item_id):
     """API endpoint to generate a summary for a specific item."""
     result = rss_reader.generate_summary(item_id)
-
-    print(f"summary result was {result}")
 
     return jsonify(result)
 

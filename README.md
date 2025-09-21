@@ -16,6 +16,11 @@ A web-based Python application for reading multiple RSS feeds with the ability t
 - **Refresh Feeds**: Update all feeds to get the latest posts
 - **Real-time Counters**: See total posts and unread count at a glance
 - **Persistent Storage**: Read status is automatically saved and restored between app sessions
+- **Full Article Content**: View complete article content when available in RSS feeds
+  - **Hidden by Default**: Content is hidden to keep the interface clean
+  - **Toggle Visibility**: Click "📄 Show Content" to reveal full article text
+  - **Smart Fallback**: Shows helpful message when full content isn't available in feed
+  - **Scrollable Display**: Long articles are contained in scrollable sections
 - **AI-Powered Summaries**: Generate article summaries using AI (requires AI libraries)
   - **On-demand Generation**: Click "🤖 Generate Summary" to create summaries
   - **Smart Fallback**: Uses extractive summarization when AI libraries aren't available
