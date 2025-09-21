@@ -1,0 +1,382 @@
+#!/usr/bin/env python3
+"""
+RSS Reader Application
+A simple GUI application to read multiple RSS feeds and manage read status.
+"""
+
+import tkinter as tk
+from tkinter import ttk, messagebox, simpledialog
+import feedparser
+import requests
+from datetime import datetime
+from urllib.parse import urlparse
+import threading
+import webbrowser
+
+
+class FeedItem:
+    """Represents a single RSS feed item."""
+    
+    def __init__(self, title, link, published, source, description=""):
+        self.title = title
+        self.link = link
+        self.published = published
+        self.source = source
+        self.description = description
+        self.is_read = False
+        self.id = f"{source}_{link}"  # Unique identifier
+
+
+class RSSReader:
+    """Main RSS Reader application class."""
+    
+    def __init__(self, root):
+        self.root = root
+        self.root.title("RSS Feed Reader")
+        self.root.geometry("1000x700")
+        
+        # Data storage
+        self.feeds = []  # List of feed URLs
+        self.feed_items = []  # List of FeedItem objects
+        self.filtered_items = []  # Items currently displayed
+        
+        self.setup_ui()
+        self.update_display()
+        
+    def setup_ui(self):
+        """Set up the user interface."""
+        # Main frame
+        main_frame = ttk.Frame(self.root, padding="10")
+        main_frame.grid(row=0, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
+        
+        # Configure grid weights
+        self.root.columnconfigure(0, weight=1)
+        self.root.rowconfigure(0, weight=1)
+        main_frame.columnconfigure(1, weight=1)
+        main_frame.rowconfigure(2, weight=1)
+        
+        # Feed management section
+        feed_frame = ttk.LabelFrame(main_frame, text="RSS Feed Management", padding="5")
+        feed_frame.grid(row=0, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=(0, 10))
+        feed_frame.columnconfigure(1, weight=1)
+        
+        ttk.Label(feed_frame, text="Feed URL:").grid(row=0, column=0, padx=(0, 5))
+        
+        self.feed_url_var = tk.StringVar()
+        self.feed_entry = ttk.Entry(feed_frame, textvariable=self.feed_url_var, width=50)
+        self.feed_entry.grid(row=0, column=1, sticky=(tk.W, tk.E), padx=(0, 5))
+        self.feed_entry.bind('<Return>', lambda e: self.add_feed())
+        
+        self.add_feed_btn = ttk.Button(feed_frame, text="Add Feed", command=self.add_feed)
+        self.add_feed_btn.grid(row=0, column=2, padx=(5, 0))
+        
+        self.refresh_btn = ttk.Button(feed_frame, text="Refresh All", command=self.refresh_all_feeds)
+        self.refresh_btn.grid(row=0, column=3, padx=(5, 0))
+        
+        # Filter section
+        filter_frame = ttk.Frame(main_frame)
+        filter_frame.grid(row=1, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=(0, 10))
+        
+        self.hide_read_var = tk.BooleanVar(value=True)
+        self.hide_read_cb = ttk.Checkbutton(filter_frame, text="Hide read items", 
+                                          variable=self.hide_read_var,
+                                          command=self.update_display)
+        self.hide_read_cb.grid(row=0, column=0, padx=(0, 10))
+        
+        ttk.Label(filter_frame, text="Total items:").grid(row=0, column=1, padx=(10, 5))
+        self.total_label = ttk.Label(filter_frame, text="0")
+        self.total_label.grid(row=0, column=2, padx=(0, 10))
+        
+        ttk.Label(filter_frame, text="Unread:").grid(row=0, column=3, padx=(10, 5))
+        self.unread_label = ttk.Label(filter_frame, text="0")
+        self.unread_label.grid(row=0, column=4)
+        
+        # Feed items display
+        tree_frame = ttk.Frame(main_frame)
+        tree_frame.grid(row=2, column=0, columnspan=2, sticky=(tk.W, tk.E, tk.N, tk.S))
+        tree_frame.columnconfigure(0, weight=1)
+        tree_frame.rowconfigure(0, weight=1)
+        
+        # Create treeview with scrollbars
+        self.tree = ttk.Treeview(tree_frame, columns=('source', 'title', 'published', 'status'), show='headings')
+        
+        # Configure columns
+        self.tree.heading('source', text='Source')
+        self.tree.heading('title', text='Title')
+        self.tree.heading('published', text='Published')
+        self.tree.heading('status', text='Status')
+        
+        self.tree.column('source', width=120, minwidth=80)
+        self.tree.column('title', width=400, minwidth=200)
+        self.tree.column('published', width=150, minwidth=100)
+        self.tree.column('status', width=80, minwidth=60)
+        
+        # Scrollbars
+        v_scrollbar = ttk.Scrollbar(tree_frame, orient=tk.VERTICAL, command=self.tree.yview)
+        h_scrollbar = ttk.Scrollbar(tree_frame, orient=tk.HORIZONTAL, command=self.tree.xview)
+        self.tree.configure(yscrollcommand=v_scrollbar.set, xscrollcommand=h_scrollbar.set)
+        
+        # Grid layout
+        self.tree.grid(row=0, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
+        v_scrollbar.grid(row=0, column=1, sticky=(tk.N, tk.S))
+        h_scrollbar.grid(row=1, column=0, sticky=(tk.W, tk.E))
+        
+        # Context menu
+        self.context_menu = tk.Menu(self.root, tearoff=0)
+        self.context_menu.add_command(label="Mark as Read", command=self.mark_selected_as_read)
+        self.context_menu.add_command(label="Mark as Unread", command=self.mark_selected_as_unread)
+        self.context_menu.add_separator()
+        self.context_menu.add_command(label="Open Link", command=self.open_selected_link)
+        
+        # Bind events
+        self.tree.bind('<Button-3>', self.show_context_menu)  # Right click
+        self.tree.bind('<Double-1>', self.on_item_double_click)  # Double click
+        
+        # Status bar
+        self.status_var = tk.StringVar(value="Ready. Add RSS feeds to get started.")
+        status_bar = ttk.Label(main_frame, textvariable=self.status_var, relief=tk.SUNKEN)
+        status_bar.grid(row=3, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=(10, 0))
+        
+    def add_feed(self):
+        """Add a new RSS feed."""
+        url = self.feed_url_var.get().strip()
+        if not url:
+            messagebox.showwarning("Warning", "Please enter a feed URL.")
+            return
+            
+        if url in self.feeds:
+            messagebox.showinfo("Info", "This feed is already added.")
+            return
+            
+        # Validate URL format
+        parsed = urlparse(url)
+        if not parsed.scheme or not parsed.netloc:
+            messagebox.showerror("Error", "Please enter a valid URL.")
+            return
+            
+        self.status_var.set(f"Adding feed: {url}")
+        self.add_feed_btn.config(state='disabled')
+        
+        # Add feed in a separate thread to avoid blocking UI
+        thread = threading.Thread(target=self._add_feed_worker, args=(url,))
+        thread.daemon = True
+        thread.start()
+        
+    def _add_feed_worker(self, url):
+        """Worker method to add feed in background thread."""
+        try:
+            # Fetch and parse the feed
+            response = requests.get(url, timeout=10)
+            response.raise_for_status()
+            
+            feed = feedparser.parse(response.content)
+            
+            if feed.bozo and not feed.entries:
+                raise Exception("Invalid RSS feed or no entries found")
+                
+            # Add to feeds list
+            self.feeds.append(url)
+            
+            # Parse feed items
+            source_name = feed.feed.get('title', urlparse(url).netloc)
+            new_items = []
+            
+            for entry in feed.entries:
+                title = entry.get('title', 'No title')
+                link = entry.get('link', '')
+                
+                # Parse published date
+                published_parsed = entry.get('published_parsed')
+                if published_parsed:
+                    published = datetime(*published_parsed[:6]).strftime('%Y-%m-%d %H:%M')
+                else:
+                    published = 'Unknown'
+                    
+                description = entry.get('description', '')
+                
+                item = FeedItem(title, link, published, source_name, description)
+                
+                # Check if item already exists
+                if not any(existing.id == item.id for existing in self.feed_items):
+                    new_items.append(item)
+                    
+            self.feed_items.extend(new_items)
+            
+            # Update UI in main thread
+            self.root.after(0, self._add_feed_complete, url, len(new_items))
+            
+        except Exception as e:
+            self.root.after(0, self._add_feed_error, url, str(e))
+            
+    def _add_feed_complete(self, url, item_count):
+        """Complete feed addition in main thread."""
+        self.feed_url_var.set('')
+        self.add_feed_btn.config(state='normal')
+        self.status_var.set(f"Added feed: {url} ({item_count} items)")
+        self.update_display()
+        
+    def _add_feed_error(self, url, error):
+        """Handle feed addition error in main thread."""
+        self.add_feed_btn.config(state='normal')
+        self.status_var.set("Ready")
+        messagebox.showerror("Error", f"Failed to add feed:\n{error}")
+        
+    def refresh_all_feeds(self):
+        """Refresh all added feeds."""
+        if not self.feeds:
+            messagebox.showinfo("Info", "No feeds to refresh.")
+            return
+            
+        self.status_var.set("Refreshing all feeds...")
+        self.refresh_btn.config(state='disabled')
+        
+        thread = threading.Thread(target=self._refresh_all_worker)
+        thread.daemon = True
+        thread.start()
+        
+    def _refresh_all_worker(self):
+        """Worker method to refresh all feeds."""
+        total_new = 0
+        
+        for url in self.feeds[:]:  # Copy list to avoid modification during iteration
+            try:
+                response = requests.get(url, timeout=10)
+                response.raise_for_status()
+                
+                feed = feedparser.parse(response.content)
+                source_name = feed.feed.get('title', urlparse(url).netloc)
+                
+                for entry in feed.entries:
+                    title = entry.get('title', 'No title')
+                    link = entry.get('link', '')
+                    
+                    published_parsed = entry.get('published_parsed')
+                    if published_parsed:
+                        published = datetime(*published_parsed[:6]).strftime('%Y-%m-%d %H:%M')
+                    else:
+                        published = 'Unknown'
+                        
+                    description = entry.get('description', '')
+                    
+                    item = FeedItem(title, link, published, source_name, description)
+                    
+                    # Check if item already exists
+                    if not any(existing.id == item.id for existing in self.feed_items):
+                        self.feed_items.append(item)
+                        total_new += 1
+                        
+            except Exception as e:
+                print(f"Error refreshing {url}: {e}")
+                
+        self.root.after(0, self._refresh_complete, total_new)
+        
+    def _refresh_complete(self, new_count):
+        """Complete refresh in main thread."""
+        self.refresh_btn.config(state='normal')
+        self.status_var.set(f"Refresh complete. {new_count} new items.")
+        self.update_display()
+        
+    def update_display(self):
+        """Update the treeview display."""
+        # Clear current items
+        for item in self.tree.get_children():
+            self.tree.delete(item)
+            
+        # Filter items based on read status
+        if self.hide_read_var.get():
+            self.filtered_items = [item for item in self.feed_items if not item.is_read]
+        else:
+            self.filtered_items = self.feed_items[:]
+            
+        # Sort by published date (newest first)
+        self.filtered_items.sort(key=lambda x: x.published, reverse=True)
+        
+        # Add items to treeview
+        for item in self.filtered_items:
+            status = "Read" if item.is_read else "Unread"
+            tags = ('read',) if item.is_read else ('unread',)
+            
+            self.tree.insert('', 'end', values=(item.source, item.title, item.published, status), tags=tags)
+            
+        # Configure tag styles
+        self.tree.tag_configure('read', foreground='gray')
+        self.tree.tag_configure('unread', foreground='black')
+        
+        # Update counters
+        total_items = len(self.feed_items)
+        unread_items = len([item for item in self.feed_items if not item.is_read])
+        
+        self.total_label.config(text=str(total_items))
+        self.unread_label.config(text=str(unread_items))
+        
+    def show_context_menu(self, event):
+        """Show context menu on right click."""
+        # Select the item under cursor
+        item_id = self.tree.identify_row(event.y)
+        if item_id:
+            self.tree.selection_set(item_id)
+            self.context_menu.post(event.x_root, event.y_root)
+            
+    def get_selected_item(self):
+        """Get the currently selected feed item."""
+        selection = self.tree.selection()
+        if not selection:
+            return None
+            
+        item_index = self.tree.index(selection[0])
+        if 0 <= item_index < len(self.filtered_items):
+            return self.filtered_items[item_index]
+        return None
+        
+    def mark_selected_as_read(self):
+        """Mark selected item as read."""
+        item = self.get_selected_item()
+        if item:
+            item.is_read = True
+            self.update_display()
+            
+    def mark_selected_as_unread(self):
+        """Mark selected item as unread."""
+        item = self.get_selected_item()
+        if item:
+            item.is_read = False
+            self.update_display()
+            
+    def open_selected_link(self):
+        """Open the link of the selected item in browser."""
+        item = self.get_selected_item()
+        if item and item.link:
+            webbrowser.open(item.link)
+            
+    def on_item_double_click(self, event):
+        """Handle double click on item - mark as read and open link."""
+        item = self.get_selected_item()
+        if item:
+            item.is_read = True
+            self.update_display()
+            if item.link:
+                webbrowser.open(item.link)
+
+
+def main():
+    """Main function to run the application."""
+    root = tk.Tk()
+    app = RSSReader(root)
+    
+    # Add some sample RSS feeds for demonstration
+    sample_feeds = [
+        "https://feeds.bbci.co.uk/news/rss.xml",  # BBC News
+        "https://rss.cnn.com/rss/edition.rss",    # CNN
+        "https://feeds.feedburner.com/oreilly/radar"  # O'Reilly Radar
+    ]
+    
+    # Uncomment the next lines to automatically add sample feeds
+    # for feed_url in sample_feeds:
+    #     app.feed_url_var.set(feed_url)
+    #     app.add_feed()
+    
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
