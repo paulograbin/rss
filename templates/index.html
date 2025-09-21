@@ -311,6 +311,93 @@
             color: #6c757d;
         }
 
+        .summary-content {
+            color: #495057;
+        }
+
+        .summary-content h1,
+        .summary-content h2,
+        .summary-content h3,
+        .summary-content h4,
+        .summary-content h5,
+        .summary-content h6 {
+            margin: 10px 0 8px 0;
+            color: #212529;
+            font-weight: 600;
+        }
+
+        .summary-content h1 { font-size: 1.4em; }
+        .summary-content h2 { font-size: 1.3em; }
+        .summary-content h3 { font-size: 1.2em; }
+        .summary-content h4 { font-size: 1.1em; }
+        .summary-content h5 { font-size: 1.05em; }
+        .summary-content h6 { font-size: 1em; }
+
+        .summary-content p {
+            margin: 8px 0;
+            line-height: 1.6;
+        }
+
+        .summary-content ul,
+        .summary-content ol {
+            margin: 8px 0;
+            padding-left: 20px;
+        }
+
+        .summary-content li {
+            margin: 4px 0;
+        }
+
+        .summary-content strong,
+        .summary-content b {
+            font-weight: 600;
+            color: #212529;
+        }
+
+        .summary-content em,
+        .summary-content i {
+            font-style: italic;
+        }
+
+        .summary-content code {
+            background-color: #f8f9fa;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-family: 'Monaco', 'Consolas', monospace;
+            font-size: 0.9em;
+        }
+
+        .summary-content pre {
+            background-color: #f8f9fa;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+            margin: 8px 0;
+        }
+
+        .summary-content blockquote {
+            border-left: 4px solid #007bff;
+            margin: 8px 0;
+            padding-left: 15px;
+            color: #6c757d;
+            font-style: italic;
+        }
+
+        .summary-content a {
+            color: #007bff;
+            text-decoration: none;
+        }
+
+        .summary-content a:hover {
+            text-decoration: underline;
+        }
+
+        .summary-content hr {
+            border: none;
+            border-top: 1px solid #dee2e6;
+            margin: 15px 0;
+        }
+
         .summary-toggle {
             display: none;
         }
@@ -609,12 +696,12 @@
                         ${item.summary ? `
                             <div class="item-summary" id="summary-${item.id}">
                                 <h4>🤖 AI Summary:</h4>
-                                <p>${this.escapeHtml(item.summary)}</p>
+                                <div class="summary-content">${this.parseMarkdown(item.summary)}</div>
                             </div>
                         ` : `
                             <div class="item-summary summary-toggle" id="summary-${item.id}" style="display: none;">
                                 <h4>🤖 AI Summary:</h4>
-                                <p>No summary available.</p>
+                                <div class="summary-content">No summary available.</div>
                             </div>
                         `}
                         <div class="item-actions">
@@ -660,11 +747,11 @@
 
             async generateSummary(itemId) {
                 const summaryElement = document.getElementById(`summary-${itemId}`);
-                const summaryText = summaryElement.querySelector('p');
+                const summaryContent = summaryElement.querySelector('.summary-content') || summaryElement.querySelector('p');
                 
                 // Show loading state
-                summaryText.innerHTML = '<div class="spinner"></div> Generating summary...';
-                summaryText.className = 'summary-generating';
+                summaryContent.innerHTML = '<div class="spinner"></div> Generating summary...';
+                summaryContent.className = 'summary-generating';
                 summaryElement.style.display = 'block';
                 
                 try {
@@ -675,8 +762,9 @@
                     const result = await response.json();
                     
                     if (result.success) {
-                        summaryText.textContent = result.summary;
-                        summaryText.className = '';
+                        // Parse the markdown and render it
+                        summaryContent.innerHTML = this.parseMarkdown(result.summary);
+                        summaryContent.className = 'summary-content';
                         this.showMessage('Summary generated successfully!', 'success');
                         
                         // Update the button to toggle summary
@@ -686,13 +774,13 @@
                             button.onclick = () => this.toggleSummary(itemId);
                         }
                     } else {
-                        summaryText.textContent = `Error: ${result.message}`;
-                        summaryText.className = '';
+                        summaryContent.textContent = `Error: ${result.message}`;
+                        summaryContent.className = '';
                         this.showMessage(result.message, 'error');
                     }
                 } catch (error) {
-                    summaryText.textContent = `Error generating summary: ${error.message}`;
-                    summaryText.className = '';
+                    summaryContent.textContent = `Error generating summary: ${error.message}`;
+                    summaryContent.className = '';
                     this.showMessage('Error generating summary: ' + error.message, 'error');
                 }
             }
@@ -727,6 +815,66 @@
                 const div = document.createElement('div');
                 div.textContent = text;
                 return div.innerHTML;
+            }
+
+            parseMarkdown(text) {
+                if (!text) return '';
+                
+                // Convert markdown to HTML
+                let html = text
+                    // Headers
+                    .replace(/^### (.*$)/gim, '<h3>$1</h3>')
+                    .replace(/^## (.*$)/gim, '<h2>$1</h2>')
+                    .replace(/^# (.*$)/gim, '<h1>$1</h1>')
+                    
+                    // Bold
+                    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+                    .replace(/__([^_]+)__/g, '<strong>$1</strong>')
+                    
+                    // Italic
+                    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+                    .replace(/_([^_]+)_/g, '<em>$1</em>')
+                    
+                    // Code blocks
+                    .replace(/```([^`]+)```/g, '<pre><code>$1</code></pre>')
+                    
+                    // Inline code
+                    .replace(/`([^`]+)`/g, '<code>$1</code>')
+                    
+                    // Links
+                    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank">$1</a>')
+                    
+                    // Horizontal rule
+                    .replace(/^---$/gim, '<hr>')
+                    
+                    // Blockquotes
+                    .replace(/^> (.*)$/gim, '<blockquote>$1</blockquote>')
+                    
+                    // Unordered lists
+                    .replace(/^\* (.*)$/gim, '<li>$1</li>')
+                    .replace(/^- (.*)$/gim, '<li>$1</li>')
+                    
+                    // Ordered lists
+                    .replace(/^\d+\. (.*)$/gim, '<li>$1</li>')
+                    
+                    // Line breaks
+                    .replace(/\n\n/g, '</p><p>')
+                    .replace(/\n/g, '<br>');
+                
+                // Wrap consecutive <li> elements in <ul> or <ol>
+                html = html.replace(/(<li>.*<\/li>)/gs, (match) => {
+                    // Check if it's an ordered list (starts with number)
+                    const isOrdered = /^\d+\./.test(text.match(/^\d+\. (.*)$/m)?.[0] || '');
+                    const tag = isOrdered ? 'ol' : 'ul';
+                    return `<${tag}>${match}</${tag}>`;
+                });
+                
+                // Wrap in paragraphs if not already wrapped
+                if (html && !html.startsWith('<')) {
+                    html = `<p>${html}</p>`;
+                }
+                
+                return html;
             }
         }
 
