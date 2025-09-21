@@ -35,12 +35,13 @@ app = Flask(__name__)
 class FeedItem:
     """Represents a single RSS feed item."""
     
-    def __init__(self, title, link, published, source, description=""):
+    def __init__(self, title, link, published, source, description="", content=""):
         self.title = title
         self.link = link
         self.published = published
         self.source = source
         self.description = description
+        self.content = content  # Full article content when available
         self.is_read = False
         self.summary = None
         self.id = self.generate_unique_id()
@@ -59,6 +60,7 @@ class FeedItem:
             'published': self.published,
             'source': self.source,
             'description': self.description,
+            'content': self.content,
             'is_read': self.is_read,
             'summary': self.summary
         }
@@ -154,7 +156,19 @@ class RSSReader:
                 
                 description = entry.get('description', '')
                 
-                item = FeedItem(title, link, published, source_name, description)
+                # Extract full content if available
+                content = ""
+                if 'content' in entry and entry.content:
+                    # Handle multiple content entries
+                    if isinstance(entry.content, list) and entry.content:
+                        content = entry.content[0].get('value', '')
+                    else:
+                        content = entry.content.get('value', '')
+                elif 'summary' in entry and len(entry.summary) > len(description):
+                    # Sometimes full content is in summary field
+                    content = entry.summary
+                
+                item = FeedItem(title, link, published, source_name, description, content)
                 
                 # Check if item already exists
                 if not any(existing.id == item.id for existing in self.feed_items):
@@ -195,7 +209,19 @@ class RSSReader:
                     
                     description = entry.get('description', '')
                     
-                    item = FeedItem(title, link, published, source_name, description)
+                    # Extract full content if available
+                    content = ""
+                    if 'content' in entry and entry.content:
+                        # Handle multiple content entries
+                        if isinstance(entry.content, list) and entry.content:
+                            content = entry.content[0].get('value', '')
+                        else:
+                            content = entry.content.get('value', '')
+                    elif 'summary' in entry and len(entry.summary) > len(description):
+                        # Sometimes full content is in summary field
+                        content = entry.summary
+                    
+                    item = FeedItem(title, link, published, source_name, description, content)
                     
                     # Check if item already exists
                     if not any(existing.id == item.id for existing in self.feed_items):

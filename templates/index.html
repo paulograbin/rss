@@ -260,6 +260,35 @@
             background-color: #138496;
         }
 
+        .item-content {
+            margin-top: 15px;
+            padding: 15px;
+            background-color: #f0f8ff;
+            border-left: 4px solid #28a745;
+            border-radius: 4px;
+            font-size: 14px;
+            line-height: 1.5;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .item-content h4 {
+            margin-bottom: 8px;
+            color: #495057;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .content-text {
+            color: #495057;
+        }
+
+        .no-content-message {
+            margin: 0;
+            color: #6c757d;
+            font-style: italic;
+        }
+
         .item-summary {
             margin-top: 15px;
             padding: 15px;
@@ -566,6 +595,17 @@
                             <span class="item-date">${this.escapeHtml(item.published)}</span>
                         </div>
                         <div class="item-title" onclick="window.open('${item.link}', '_blank')">${this.escapeHtml(item.title)}</div>
+                        ${item.content && item.content.trim() !== '' ? `
+                            <div class="item-content" id="content-${item.id}" style="display: none;">
+                                <h4>📄 Full Content:</h4>
+                                <div class="content-text">${this.escapeHtml(item.content)}</div>
+                            </div>
+                        ` : `
+                            <div class="item-content" id="content-${item.id}" style="display: none;">
+                                <h4>📄 Full Content:</h4>
+                                <p class="no-content-message">Full content not available in feed. Please visit the article directly to read the complete content.</p>
+                            </div>
+                        `}
                         ${item.summary ? `
                             <div class="item-summary" id="summary-${item.id}">
                                 <h4>🤖 AI Summary:</h4>
@@ -583,6 +623,7 @@
                                 `<button class="btn btn-outline btn-sm" onclick="app.markItemRead('${item.id}', false)">📖 Mark as Unread</button>`
                             }
                             <button class="btn btn-outline btn-sm" onclick="window.open('${item.link}', '_blank')">🌐 Open Link</button>
+                            <button class="btn btn-outline btn-sm" onclick="app.toggleContent('${item.id}')">📄 Show Content</button>
                             ${!item.summary ? 
                                 `<button class="btn btn-info btn-sm" onclick="app.generateSummary('${item.id}')">🤖 Generate Summary</button>` :
                                 `<button class="btn btn-outline btn-sm" onclick="app.toggleSummary('${item.id}')">${item.summary ? '👁️' : '🙈'} Toggle Summary</button>`
@@ -666,6 +707,19 @@
                 const button = document.querySelector(`[onclick="app.toggleSummary('${itemId}')"]`);
                 if (button) {
                     button.textContent = isVisible ? '🙈 Show Summary' : '👁️ Hide Summary';
+                }
+            }
+
+            toggleContent(itemId) {
+                const contentElement = document.getElementById(`content-${itemId}`);
+                const isVisible = contentElement.style.display !== 'none';
+                
+                contentElement.style.display = isVisible ? 'none' : 'block';
+                
+                // Update button text
+                const button = document.querySelector(`[onclick="app.toggleContent('${itemId}')"]`);
+                if (button) {
+                    button.textContent = isVisible ? '📄 Show Content' : '📄 Hide Content';
                 }
             }
 
