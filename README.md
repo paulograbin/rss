@@ -1,6 +1,6 @@
 # RSS Feed Reader
 
-A simple Python GUI application for reading multiple RSS feeds with the ability to mark posts as read/unread.
+A web-based Python application for reading multiple RSS feeds with the ability to mark posts as read/unread.
 
 ## Features
 
@@ -10,9 +10,9 @@ A simple Python GUI application for reading multiple RSS feeds with the ability 
   - Post title
   - Published date and time
   - Read status
-- **Mark as Read/Unread**: Right-click on any post to mark it as read or unread
+- **Mark as Read/Unread**: Click buttons to mark posts as read or unread
 - **Hide Read Items**: Toggle to show/hide read posts
-- **Open Links**: Double-click or right-click to open articles in your browser
+- **Open Links**: Click on titles or "Open Link" buttons to view articles in your browser
 - **Refresh Feeds**: Update all feeds to get the latest posts
 - **Real-time Counters**: See total posts and unread count at a glance
 - **Persistent Storage**: Read status is automatically saved and restored between app sessions
@@ -21,10 +21,10 @@ A simple Python GUI application for reading multiple RSS feeds with the ability 
 ## Requirements
 
 - Python 3.6+
-- Required packages (automatically installed):
+- Required packages:
+  - Flask
   - feedparser
   - requests
-  - tkinter (usually included with Python)
 
 ## Installation
 
@@ -33,30 +33,39 @@ A simple Python GUI application for reading multiple RSS feeds with the ability 
    ```bash
    pip3 install -r requirements.txt
    ```
-   Or on Fedora/RHEL systems:
+   Or install individually:
    ```bash
-   sudo dnf install python3-feedparser python3-requests python3-tkinter
+   pip3 install Flask feedparser requests
    ```
 
 ## Usage
 
-1. Run the application:
+1. **Start the web server**:
    ```bash
-   python3 rss_reader.py
+   python3 app.py
    ```
+   The server will start on `http://127.0.0.1:5000`
 
-2. Add RSS feeds:
+2. **Open in your web browser**:
+   - Navigate to `http://127.0.0.1:5000` or `http://localhost:5000`
+   - The MacMagazine feed will load automatically
+
+3. **Add RSS feeds**:
    - Enter a feed URL in the text field (e.g., `https://feeds.bbci.co.uk/news/rss.xml`)
-   - Click "Add Feed" or press Enter
+   - Click "➕ Add Feed" or press Enter
    - Wait for the feed to load
 
-3. Manage posts:
-   - **Double-click** a post to mark it as read and open the link
-   - **Right-click** for context menu options:
-     - Mark as Read/Unread
-     - Open Link
-   - Use the **"Hide read items"** checkbox to filter the view
-   - Click **"Refresh All"** to update all feeds
+4. **Manage posts**:
+   - **Click on the title** to open the article in a new tab
+   - **Click "✅ Mark as Read"** to mark posts as read
+   - **Click "📖 Mark as Unread"** to mark posts as unread  
+   - **Click "🌐 Open Link"** to open articles in a new tab
+   - Use the **"👁️ Hide read items"** checkbox to filter the view
+   - Click **"🔄 Refresh All"** to update all feeds
+
+5. **View statistics**:
+   - See total post count and unread count in the top right
+   - Statistics update automatically as you mark items as read/unread
 
 ## Default Feed
 
@@ -90,11 +99,14 @@ The application uses background threads for fetching RSS feeds to prevent the UI
 - Malformed URL validation
 - User-friendly error messages
 
-## Keyboard Shortcuts
+## Web Interface Features
 
 - **Enter** in URL field: Add the feed
-- **Double-click** on post: Mark as read and open link
-- **Right-click** on post: Show context menu
+- **Click on post title**: Open article in new tab
+- **Responsive design**: Works on desktop, tablet, and mobile devices
+- **Real-time updates**: Interface updates immediately when actions are performed
+- **Loading indicators**: Visual feedback during feed operations
+- **Status messages**: Success and error messages for user actions
 
 ## Future Enhancements
 
