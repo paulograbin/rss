@@ -33,7 +33,11 @@ class RSSReader:
     def __init__(self, root):
         self.root = root
         self.root.title("RSS Feed Reader")
-        self.root.geometry("1000x700")
+        self.root.geometry("1200x800")
+        self.root.minsize(800, 600)
+        
+        # Configure modern styling
+        self.setup_styles()
         
         # Data storage
         self.feeds = []  # List of feed URLs
@@ -42,76 +46,136 @@ class RSSReader:
         
         self.setup_ui()
         self.update_display()
+    
+    def setup_styles(self):
+        """Set up modern styling for the application."""
+        style = ttk.Style()
+        
+        # Configure modern theme
+        style.theme_use('clam')
+        
+        # Modern color palette
+        bg_color = '#f8f9fa'
+        primary_color = '#007bff'
+        secondary_color = '#6c757d'
+        success_color = '#28a745'
+        text_color = '#212529'
+        border_color = '#dee2e6'
+        
+        # Configure styles
+        style.configure('Modern.TFrame', background=bg_color)
+        style.configure('Modern.TLabel', background=bg_color, foreground=text_color, font=('Segoe UI', 9))
+        style.configure('Modern.TButton', font=('Segoe UI', 9, 'bold'))
+        style.configure('Modern.TEntry', fieldbackground='white', borderwidth=1, relief='solid')
+        style.configure('Modern.TCheckbutton', background=bg_color, foreground=text_color, font=('Segoe UI', 9))
+        
+        # Header styles
+        style.configure('Header.TLabel', background=bg_color, foreground=text_color, 
+                       font=('Segoe UI', 11, 'bold'))
+        style.configure('SubHeader.TLabel', background=bg_color, foreground=secondary_color, 
+                       font=('Segoe UI', 9))
+        
+        # Status bar style
+        style.configure('Status.TLabel', background=border_color, foreground=text_color, 
+                       font=('Segoe UI', 8), relief='sunken', borderwidth=1)
+        
+        # Configure root background
+        self.root.configure(bg=bg_color)
         
     def setup_ui(self):
         """Set up the user interface."""
-        # Main frame
-        main_frame = ttk.Frame(self.root, padding="10")
+        # Main frame with modern styling
+        main_frame = ttk.Frame(self.root, style='Modern.TFrame', padding="20")
         main_frame.grid(row=0, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
         
         # Configure grid weights
         self.root.columnconfigure(0, weight=1)
         self.root.rowconfigure(0, weight=1)
-        main_frame.columnconfigure(1, weight=1)
-        main_frame.rowconfigure(2, weight=1)
+        main_frame.columnconfigure(0, weight=1)
+        main_frame.rowconfigure(3, weight=1)
+        
+        # Title header
+        title_label = ttk.Label(main_frame, text="📰 RSS Feed Reader", 
+                               style='Header.TLabel', font=('Segoe UI', 16, 'bold'))
+        title_label.grid(row=0, column=0, sticky=(tk.W, tk.E), pady=(0, 20))
         
         # Feed management section
-        feed_frame = ttk.LabelFrame(main_frame, text="RSS Feed Management", padding="5")
-        feed_frame.grid(row=0, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=(0, 10))
+        feed_frame = ttk.LabelFrame(main_frame, text="🔗 Feed Management", 
+                                   style='Modern.TFrame', padding="15")
+        feed_frame.grid(row=1, column=0, sticky=(tk.W, tk.E), pady=(0, 15))
         feed_frame.columnconfigure(1, weight=1)
         
-        ttk.Label(feed_frame, text="Feed URL:").grid(row=0, column=0, padx=(0, 5))
+        ttk.Label(feed_frame, text="Feed URL:", style='Modern.TLabel').grid(row=0, column=0, padx=(0, 10), sticky=tk.W)
         
         self.feed_url_var = tk.StringVar()
-        self.feed_entry = ttk.Entry(feed_frame, textvariable=self.feed_url_var, width=50)
-        self.feed_entry.grid(row=0, column=1, sticky=(tk.W, tk.E), padx=(0, 5))
+        self.feed_entry = ttk.Entry(feed_frame, textvariable=self.feed_url_var, 
+                                   style='Modern.TEntry', font=('Segoe UI', 10), width=60)
+        self.feed_entry.grid(row=0, column=1, sticky=(tk.W, tk.E), padx=(0, 10))
         self.feed_entry.bind('<Return>', lambda e: self.add_feed())
         
-        self.add_feed_btn = ttk.Button(feed_frame, text="Add Feed", command=self.add_feed)
-        self.add_feed_btn.grid(row=0, column=2, padx=(5, 0))
+        # Button frame for better layout
+        button_frame = ttk.Frame(feed_frame, style='Modern.TFrame')
+        button_frame.grid(row=0, column=2, padx=(10, 0))
         
-        self.refresh_btn = ttk.Button(feed_frame, text="Refresh All", command=self.refresh_all_feeds)
-        self.refresh_btn.grid(row=0, column=3, padx=(5, 0))
+        self.add_feed_btn = ttk.Button(button_frame, text="➕ Add Feed", 
+                                      style='Modern.TButton', command=self.add_feed)
+        self.add_feed_btn.grid(row=0, column=0, padx=(0, 5))
         
-        # Filter section
-        filter_frame = ttk.Frame(main_frame)
-        filter_frame.grid(row=1, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=(0, 10))
+        self.refresh_btn = ttk.Button(button_frame, text="🔄 Refresh All", 
+                                     style='Modern.TButton', command=self.refresh_all_feeds)
+        self.refresh_btn.grid(row=0, column=1)
+        
+        # Filter and stats section
+        filter_frame = ttk.Frame(main_frame, style='Modern.TFrame')
+        filter_frame.grid(row=2, column=0, sticky=(tk.W, tk.E), pady=(0, 15))
+        filter_frame.columnconfigure(3, weight=1)
         
         self.hide_read_var = tk.BooleanVar(value=True)
-        self.hide_read_cb = ttk.Checkbutton(filter_frame, text="Hide read items", 
+        self.hide_read_cb = ttk.Checkbutton(filter_frame, text="👁️ Hide read items", 
+                                          style='Modern.TCheckbutton',
                                           variable=self.hide_read_var,
                                           command=self.update_display)
-        self.hide_read_cb.grid(row=0, column=0, padx=(0, 10))
+        self.hide_read_cb.grid(row=0, column=0, padx=(0, 30), sticky=tk.W)
         
-        ttk.Label(filter_frame, text="Total items:").grid(row=0, column=1, padx=(10, 5))
-        self.total_label = ttk.Label(filter_frame, text="0")
-        self.total_label.grid(row=0, column=2, padx=(0, 10))
+        # Stats frame with better styling
+        stats_frame = ttk.Frame(filter_frame, style='Modern.TFrame')
+        stats_frame.grid(row=0, column=1, sticky=tk.E)
         
-        ttk.Label(filter_frame, text="Unread:").grid(row=0, column=3, padx=(10, 5))
-        self.unread_label = ttk.Label(filter_frame, text="0")
-        self.unread_label.grid(row=0, column=4)
+        ttk.Label(stats_frame, text="📊 Total:", style='SubHeader.TLabel').grid(row=0, column=0, padx=(0, 5))
+        self.total_label = ttk.Label(stats_frame, text="0", style='Header.TLabel')
+        self.total_label.grid(row=0, column=1, padx=(0, 20))
         
-        # Feed items display
-        tree_frame = ttk.Frame(main_frame)
-        tree_frame.grid(row=2, column=0, columnspan=2, sticky=(tk.W, tk.E, tk.N, tk.S))
+        ttk.Label(stats_frame, text="📬 Unread:", style='SubHeader.TLabel').grid(row=0, column=2, padx=(0, 5))
+        self.unread_label = ttk.Label(stats_frame, text="0", style='Header.TLabel')
+        self.unread_label.grid(row=0, column=3)
+        
+        # Feed items display with modern styling
+        tree_frame = ttk.Frame(main_frame, style='Modern.TFrame')
+        tree_frame.grid(row=3, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
         tree_frame.columnconfigure(0, weight=1)
         tree_frame.rowconfigure(0, weight=1)
         
-        # Create treeview with scrollbars
-        self.tree = ttk.Treeview(tree_frame, columns=('source', 'title', 'published', 'status'), show='headings')
+        # Create treeview with modern styling
+        self.tree = ttk.Treeview(tree_frame, columns=('source', 'title', 'published', 'status'), 
+                                show='headings', height=20)
         
-        # Configure columns
-        self.tree.heading('source', text='Source')
-        self.tree.heading('title', text='Title')
-        self.tree.heading('published', text='Published')
-        self.tree.heading('status', text='Status')
+        # Configure columns with better widths
+        self.tree.heading('source', text='📡 Source')
+        self.tree.heading('title', text='📄 Title')
+        self.tree.heading('published', text='📅 Published')
+        self.tree.heading('status', text='📋 Status')
         
-        self.tree.column('source', width=120, minwidth=80)
-        self.tree.column('title', width=400, minwidth=200)
-        self.tree.column('published', width=150, minwidth=100)
-        self.tree.column('status', width=80, minwidth=60)
+        self.tree.column('source', width=150, minwidth=100)
+        self.tree.column('title', width=500, minwidth=300)
+        self.tree.column('published', width=160, minwidth=120)
+        self.tree.column('status', width=100, minwidth=80)
         
-        # Scrollbars
+        # Configure tree styling
+        style = ttk.Style()
+        style.configure("Treeview", font=('Segoe UI', 9), rowheight=25)
+        style.configure("Treeview.Heading", font=('Segoe UI', 10, 'bold'))
+        
+        # Modern scrollbars
         v_scrollbar = ttk.Scrollbar(tree_frame, orient=tk.VERTICAL, command=self.tree.yview)
         h_scrollbar = ttk.Scrollbar(tree_frame, orient=tk.HORIZONTAL, command=self.tree.xview)
         self.tree.configure(yscrollcommand=v_scrollbar.set, xscrollcommand=h_scrollbar.set)
@@ -121,21 +185,22 @@ class RSSReader:
         v_scrollbar.grid(row=0, column=1, sticky=(tk.N, tk.S))
         h_scrollbar.grid(row=1, column=0, sticky=(tk.W, tk.E))
         
-        # Context menu
-        self.context_menu = tk.Menu(self.root, tearoff=0)
-        self.context_menu.add_command(label="Mark as Read", command=self.mark_selected_as_read)
-        self.context_menu.add_command(label="Mark as Unread", command=self.mark_selected_as_unread)
+        # Modern context menu
+        self.context_menu = tk.Menu(self.root, tearoff=0, font=('Segoe UI', 9))
+        self.context_menu.add_command(label="✅ Mark as Read", command=self.mark_selected_as_read)
+        self.context_menu.add_command(label="📖 Mark as Unread", command=self.mark_selected_as_unread)
         self.context_menu.add_separator()
-        self.context_menu.add_command(label="Open Link", command=self.open_selected_link)
+        self.context_menu.add_command(label="🌐 Open Link", command=self.open_selected_link)
         
         # Bind events
         self.tree.bind('<Button-3>', self.show_context_menu)  # Right click
         self.tree.bind('<Double-1>', self.on_item_double_click)  # Double click
         
-        # Status bar
-        self.status_var = tk.StringVar(value="Ready. Add RSS feeds to get started.")
-        status_bar = ttk.Label(main_frame, textvariable=self.status_var, relief=tk.SUNKEN)
-        status_bar.grid(row=3, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=(10, 0))
+        # Modern status bar
+        self.status_var = tk.StringVar(value="🚀 Ready - MacMagazine feed will load automatically")
+        status_bar = ttk.Label(main_frame, textvariable=self.status_var, 
+                              style='Status.TLabel', padding="10")
+        status_bar.grid(row=4, column=0, sticky=(tk.W, tk.E), pady=(15, 0))
         
     def add_feed(self):
         """Add a new RSS feed."""
@@ -298,9 +363,9 @@ class RSSReader:
             
             self.tree.insert('', 'end', values=(item.source, item.title, item.published, status), tags=tags)
             
-        # Configure tag styles
-        self.tree.tag_configure('read', foreground='gray')
-        self.tree.tag_configure('unread', foreground='black')
+        # Configure tag styles with modern colors
+        self.tree.tag_configure('read', foreground='#6c757d', font=('Segoe UI', 9))
+        self.tree.tag_configure('unread', foreground='#212529', font=('Segoe UI', 9, 'bold'))
         
         # Update counters
         total_items = len(self.feed_items)
