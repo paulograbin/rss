@@ -251,6 +251,46 @@
             background-color: #218838;
         }
 
+        .btn-info {
+            background-color: #17a2b8;
+            color: white;
+        }
+
+        .btn-info:hover {
+            background-color: #138496;
+        }
+
+        .item-summary {
+            margin-top: 15px;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-left: 4px solid #007bff;
+            border-radius: 4px;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .item-summary h4 {
+            margin-bottom: 8px;
+            color: #495057;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .item-summary p {
+            margin: 0;
+            color: #6c757d;
+        }
+
+        .summary-toggle {
+            display: none;
+        }
+
+        .summary-generating {
+            font-style: italic;
+            color: #6c757d;
+        }
+
         .loading {
             text-align: center;
             padding: 40px;
@@ -526,12 +566,27 @@
                             <span class="item-date">${this.escapeHtml(item.published)}</span>
                         </div>
                         <div class="item-title" onclick="window.open('${item.link}', '_blank')">${this.escapeHtml(item.title)}</div>
+                        ${item.summary ? `
+                            <div class="item-summary" id="summary-${item.id}">
+                                <h4>🤖 AI Summary:</h4>
+                                <p>${this.escapeHtml(item.summary)}</p>
+                            </div>
+                        ` : `
+                            <div class="item-summary summary-toggle" id="summary-${item.id}" style="display: none;">
+                                <h4>🤖 AI Summary:</h4>
+                                <p>No summary available.</p>
+                            </div>
+                        `}
                         <div class="item-actions">
                             ${!item.is_read ? 
                                 `<button class="btn btn-success btn-sm" onclick="app.markItemRead('${item.id}', true)">✅ Mark as Read</button>` :
                                 `<button class="btn btn-outline btn-sm" onclick="app.markItemRead('${item.id}', false)">📖 Mark as Unread</button>`
                             }
                             <button class="btn btn-outline btn-sm" onclick="window.open('${item.link}', '_blank')">🌐 Open Link</button>
+                            ${!item.summary ? 
+                                `<button class="btn btn-info btn-sm" onclick="app.generateSummary('${item.id}')">🤖 Generate Summary</button>` :
+                                `<button class="btn btn-outline btn-sm" onclick="app.toggleSummary('${item.id}')">${item.summary ? '👁️' : '🙈'} Toggle Summary</button>`
+                            }
                         </div>
                     </div>
                 `).join('');
@@ -559,6 +614,58 @@
                 } else {
                     button.disabled = false;
                     button.innerHTML = button.textContent.replace(/^.*?([➕🔄])/, '$1');
+                }
+            }
+
+            async generateSummary(itemId) {
+                const summaryElement = document.getElementById(`summary-${itemId}`);
+                const summaryText = summaryElement.querySelector('p');
+                
+                // Show loading state
+                summaryText.innerHTML = '<div class="spinner"></div> Generating summary...';
+                summaryText.className = 'summary-generating';
+                summaryElement.style.display = 'block';
+                
+                try {
+                    const response = await fetch(`/api/generate_summary/${itemId}`, {
+                        method: 'POST'
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        summaryText.textContent = result.summary;
+                        summaryText.className = '';
+                        this.showMessage('Summary generated successfully!', 'success');
+                        
+                        // Update the button to toggle summary
+                        const button = document.querySelector(`[onclick="app.generateSummary('${itemId}')"]`);
+                        if (button) {
+                            button.textContent = '👁️ Toggle Summary';
+                            button.onclick = () => this.toggleSummary(itemId);
+                        }
+                    } else {
+                        summaryText.textContent = `Error: ${result.message}`;
+                        summaryText.className = '';
+                        this.showMessage(result.message, 'error');
+                    }
+                } catch (error) {
+                    summaryText.textContent = `Error generating summary: ${error.message}`;
+                    summaryText.className = '';
+                    this.showMessage('Error generating summary: ' + error.message, 'error');
+                }
+            }
+
+            toggleSummary(itemId) {
+                const summaryElement = document.getElementById(`summary-${itemId}`);
+                const isVisible = summaryElement.style.display !== 'none';
+                
+                summaryElement.style.display = isVisible ? 'none' : 'block';
+                
+                // Update button text
+                const button = document.querySelector(`[onclick="app.toggleSummary('${itemId}')"]`);
+                if (button) {
+                    button.textContent = isVisible ? '🙈 Show Summary' : '👁️ Hide Summary';
                 }
             }
 

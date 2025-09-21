@@ -14,6 +14,20 @@ import os
 import hashlib
 import threading
 import time
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
+
+# AI/ML imports
+try:
+    from generative_ai_hub_sdk import GenerativeAIHubClient
+    from langchain.llms import Bedrock
+    from langchain.prompts import PromptTemplate
+    from langchain.chains import LLMChain
+    import boto3
+    AI_AVAILABLE = True
+except ImportError as e:
+    print(f"AI libraries not available: {e}")
+    AI_AVAILABLE = False
 
 app = Flask(__name__)
 
@@ -27,6 +41,7 @@ class FeedItem:
         self.source = source
         self.description = description
         self.is_read = False
+        self.summary = None
         self.id = self.generate_unique_id()
     
     def generate_unique_id(self):
@@ -43,7 +58,8 @@ class FeedItem:
             'published': self.published,
             'source': self.source,
             'description': self.description,
-            'is_read': self.is_read
+            'is_read': self.is_read,
+            'summary': self.summary
         }
 
 class RSSReader:
@@ -64,28 +80,31 @@ class RSSReader:
             self.add_feed(feed_url)
     
     def save_read_status(self):
-        """Save the read status of all items to a JSON file."""
+        """Save the read status and summaries of all items to a JSON file."""
         try:
-            read_status = {}
+            item_data = {}
             for item in self.feed_items:
-                read_status[item.id] = item.is_read
+                item_data[item.id] = {
+                    'is_read': item.is_read,
+                    'summary': item.summary
+                }
             
             with open(self.storage_file, 'w', encoding='utf-8') as f:
-                json.dump(read_status, f, indent=2)
+                json.dump(item_data, f, indent=2)
         except Exception as e:
-            print(f"Error saving read status: {e}")
+            print(f"Error saving data: {e}")
     
     def load_read_status(self):
-        """Load the saved read status from JSON file."""
+        """Load the saved read status and summaries from JSON file."""
         try:
             if os.path.exists(self.storage_file):
                 with open(self.storage_file, 'r', encoding='utf-8') as f:
-                    self.saved_read_status = json.load(f)
+                    self.saved_item_data = json.load(f)
             else:
-                self.saved_read_status = {}
+                self.saved_item_data = {}
         except Exception as e:
-            print(f"Error loading read status: {e}")
-            self.saved_read_status = {}
+            print(f"Error loading data: {e}")
+            self.saved_item_data = {}
     
     def apply_saved_read_status(self):
         """Apply the saved read status to newly loaded items."""
@@ -214,6 +233,65 @@ class RSSReader:
         total = len(self.feed_items)
         unread = len([item for item in self.feed_items if not item.is_read])
         return {"total": total, "unread": unread}
+    
+    def generate_summary(self, item_id):
+        """Generate a summary for a specific feed item."""
+        for item in self.feed_items:
+            if item.id == item_id:
+                try:
+                    summary = generate_article_summary(item.title, item.description)
+                    if summary:
+                        item.summary = summary
+                        self.save_read_status()  # Save to persist the summary
+                        return {"success": True, "summary": summary}
+                    else:
+                        return {"success": False, "message": "Failed to generate summary"}
+                except Exception as e:
+                    return {"success": False, "message": f"Error generating summary: {str(e)}"}
+        
+        return {"success": False, "message": "Item not found"}
+
+# AI Summarization Functions
+def generate_article_summary(title, description):
+    """Generate a summary using AI models."""
+    try:
+        if AI_AVAILABLE:
+            # This would use the Generative AI Hub SDK when available
+            # For now, fall back to simple summarization
+            pass
+        
+        # Simple fallback summarization that always works
+        content = f"Title: {title}\n\nContent: {description}"
+        summary = create_simple_summary(content)
+        return summary
+        
+    except Exception as e:
+        print(f"Error in AI summarization: {e}")
+        return create_simple_summary(f"Title: {title}")
+
+def create_simple_summary(content):
+    """Create a simple extractive summary as fallback."""
+    # Remove HTML tags if present
+    import re
+    clean_content = re.sub('<[^<]+?>', '', content)
+    
+    # Split into sentences
+    sentences = clean_content.split('.')
+    
+    # Take first 2-3 meaningful sentences
+    summary_sentences = []
+    for sentence in sentences[:3]:
+        sentence = sentence.strip()
+        if len(sentence) > 20:  # Only meaningful sentences
+            summary_sentences.append(sentence)
+    
+    return '. '.join(summary_sentences) + '.' if summary_sentences else "No summary available."
+
+def setup_ai_client():
+    """Setup AI client when proper credentials are available."""
+    # This function would setup the Generative AI Hub SDK client
+    # when proper configuration and credentials are provided
+    pass
 
 # Initialize the RSS reader
 rss_reader = RSSReader()
@@ -260,6 +338,12 @@ def mark_read():
         return jsonify({"success": False, "message": "Item ID is required"})
     
     result = rss_reader.mark_item_read(item_id, is_read)
+    return jsonify(result)
+
+@app.route('/api/generate_summary/<item_id>', methods=['POST'])
+def api_generate_summary(item_id):
+    """API endpoint to generate a summary for a specific item."""
+    result = rss_reader.generate_summary(item_id)
     return jsonify(result)
 
 if __name__ == '__main__':

@@ -1,22 +1,82 @@
 {
-  "9940cfc35b28068ba0f431df2e5995a3": true,
-  "e0ce34e145f80b4ccfb38505d30260fa": true,
-  "218e1cd3bd98b450b700a76b6b4780d8": true,
-  "6f536299fc3128984aa83f315213516e": true,
-  "7a9877f092cf74f8028d15c0f3026272": true,
-  "91170bc5c18c6ca79092983cd64b512b": false,
-  "986df2f9827c9ed7b53c278d2d592aec": false,
-  "203cd2c942e09c2f80c359a071d6eedf": false,
-  "4f948e73ab57e627577bc2ef48da3fc9": false,
-  "09e3af8154784c06cd6d8a0d2e477a9f": false,
-  "da93f51642bc553014a224ff290da51c": false,
-  "73ecb2aaffbe98594be69c7a64df3856": false,
-  "b9b3b5efcdbd46096381fc42ca666deb": false,
-  "df6b1e286b3beab5893a75ae2adfafbf": false,
-  "531a0f8843b9bf4a5d721f2538bffebc": false,
-  "74bc1a0f01433474bf8f1fb729e50390": false,
-  "c6efd34e32fa0425beb9be2d46d160b2": false,
-  "8de7144955978d4384ae480cd95ad4a4": false,
-  "15407b4973d0ce6469faa23984565376": false,
-  "323cfc4de97b50977eee142950559bf3": false
+  "9940cfc35b28068ba0f431df2e5995a3": {
+    "is_read": true,
+    "summary": null
+  },
+  "e0ce34e145f80b4ccfb38505d30260fa": {
+    "is_read": true,
+    "summary": null
+  },
+  "218e1cd3bd98b450b700a76b6b4780d8": {
+    "is_read": true,
+    "summary": null
+  },
+  "6f536299fc3128984aa83f315213516e": {
+    "is_read": true,
+    "summary": null
+  },
+  "7a9877f092cf74f8028d15c0f3026272": {
+    "is_read": true,
+    "summary": null
+  },
+  "91170bc5c18c6ca79092983cd64b512b": {
+    "is_read": true,
+    "summary": null
+  },
+  "986df2f9827c9ed7b53c278d2d592aec": {
+    "is_read": false,
+    "summary": "Title: MM F\u00f3rum: certificado digital, configurando iPhone novo, fones com Mac mini (2011) e mais!\n\nContent: Semanalmente, nosso moderador Marcelo Melo seleciona cinco t\u00f3picos que estejam rolando no MM F\u00f3rum para serem destacados por&#8230;."
+  },
+  "203cd2c942e09c2f80c359a071d6eedf": {
+    "is_read": false,
+    "summary": null
+  },
+  "4f948e73ab57e627577bc2ef48da3fc9": {
+    "is_read": false,
+    "summary": null
+  },
+  "09e3af8154784c06cd6d8a0d2e477a9f": {
+    "is_read": false,
+    "summary": null
+  },
+  "da93f51642bc553014a224ff290da51c": {
+    "is_read": false,
+    "summary": null
+  },
+  "73ecb2aaffbe98594be69c7a64df3856": {
+    "is_read": false,
+    "summary": null
+  },
+  "b9b3b5efcdbd46096381fc42ca666deb": {
+    "is_read": false,
+    "summary": null
+  },
+  "df6b1e286b3beab5893a75ae2adfafbf": {
+    "is_read": false,
+    "summary": null
+  },
+  "531a0f8843b9bf4a5d721f2538bffebc": {
+    "is_read": false,
+    "summary": null
+  },
+  "74bc1a0f01433474bf8f1fb729e50390": {
+    "is_read": false,
+    "summary": null
+  },
+  "c6efd34e32fa0425beb9be2d46d160b2": {
+    "is_read": false,
+    "summary": null
+  },
+  "8de7144955978d4384ae480cd95ad4a4": {
+    "is_read": false,
+    "summary": null
+  },
+  "15407b4973d0ce6469faa23984565376": {
+    "is_read": false,
+    "summary": null
+  },
+  "323cfc4de97b50977eee142950559bf3": {
+    "is_read": false,
+    "summary": null
+  }
 }
