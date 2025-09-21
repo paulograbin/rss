@@ -274,13 +274,16 @@ class RSSReader:
                             {"text": "You should generate a simple yet very descriptive summary of the news articles"}
                         ]
 
+                        # Use full content if available, otherwise fall back to title and description
+                        content_to_summarize = item.content if item.content and item.content.strip() else item.description
+                        
                         # Define one or more messages using the "user" and "assistant" roles.
                         message_list = [
                             {
                                 "role": "user",
                                 "content": [
                                     {
-                                        "text": f"title {item.title} and description {item.description}"
+                                        "text": f"Please create a concise summary of this article. Content: {content_to_summarize}"
                                     }
                                 ]
                             },
@@ -297,13 +300,19 @@ class RSSReader:
                         )
                         print(f"summary for {item.title}, {item.description}")
                         print("")
-                        print(f"generated summary {response['output']['message']['content'][0]['text']}")
+                        summary_text = response['output']['message']['content'][0]['text']
+                        print(f"generated summary {summary_text}")
 
-                        return {"success": True, "summary": response['output']['message']['content'][0]['text']}
+                        if summary_text:
+                            item.summary = summary_text
+                            self.save_read_status()
+
+                        return {"success": True, "summary": summary_text}
                     else:
                         print("else")
                         # Use fallback summarization when AI is not available
-                        fallback_summary = generate_article_summary(item.title, item.description)
+                        content_for_fallback = item.content if item.content and item.content.strip() else item.description
+                        fallback_summary = generate_article_summary(item.title, content_for_fallback)
                         return {"success": True, "summary": fallback_summary}
                         
                 except Exception as e:
