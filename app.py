@@ -76,7 +76,7 @@ class RSSReader:
         
         # Add default feeds
         default_feeds = [
-            "https://foojay.io/feed/",
+            "https://braziljournal.com/feed/",
         ]
         
         for feed_url in default_feeds:
