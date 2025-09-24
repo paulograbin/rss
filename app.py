@@ -47,21 +47,57 @@ class RSSReader:
     def __init__(self):
         try:
             self.db = get_database()
-            self.feeds = [
-                "https://braziljournal.com/feed",
-            ]
+            # Initialize with default feeds if database is empty
+            self._initialize_default_feeds()
             print("RSS Reader initialized with MongoDB Atlas")
         except DatabaseError as e:
             print(f"Database initialization error: {e}")
             self.db = None
     
-    def add_feed(self, url):
+    def _initialize_default_feeds(self):
+        """Initialize with default feeds if database is empty."""
+        if not self.db:
+            return
+        
+        try:
+            existing_feeds = self.db.get_feed_urls()
+            if not existing_feeds:
+                # Add default feeds
+                default_feeds = [
+                    {"url": "https://braziljournal.com/feed", "title": "Brazil Journal", "description": "Brazilian business and finance news"},
+                ]
+                
+                for feed in default_feeds:
+                    self.db.add_feed_url(feed["url"], feed["title"], feed["description"])
+                    print(f"Added default feed: {feed['title']}")
+        except Exception as e:
+            print(f"Error initializing default feeds: {e}")
+    
+    def get_feed_urls(self):
+        """Get all active feed URLs from database."""
+        if not self.db:
+            return []
+        
+        try:
+            feeds = self.db.get_feed_urls(active_only=True)
+            return [feed["url"] for feed in feeds]
+        except DatabaseError as e:
+            print(f"Error getting feed URLs: {e}")
+            return []
+    
+    def add_feed(self, url, title="", description=""):
         """Add a new RSS feed and fetch its items."""
         if not self.db:
             return {"success": False, "message": "Database not available"}
-            
-        if url in self.feeds:
-            return {"success": False, "message": "Feed already exists"}
+        
+        # Check if feed URL already exists in database
+        try:
+            existing_feeds = self.db.get_feed_urls()
+            existing_urls = [feed["url"] for feed in existing_feeds]
+            if url in existing_urls:
+                return {"success": False, "message": "Feed already exists"}
+        except Exception as e:
+            return {"success": False, "message": f"Error checking existing feeds: {str(e)}"}
         
         # Validate URL format
         parsed = urlparse(url)
@@ -78,11 +114,16 @@ class RSSReader:
             if feed.bozo and not feed.entries:
                 return {"success": False, "message": "Invalid RSS feed or no entries found"}
             
-            # Add to feeds list
-            self.feeds.append(url)
+            # Get feed title from parsed feed if not provided
+            if not title:
+                title = feed.feed.get('title', urlparse(url).netloc)
+            
+            # Add feed URL to database
+            if not self.db.add_feed_url(url, title, description):
+                return {"success": False, "message": "Feed URL already exists in database"}
             
             # Parse and store feed items
-            source_name = feed.feed.get('title', urlparse(url).netloc)
+            source_name = title
             new_items_count = 0
             
             for entry in feed.entries:
@@ -121,13 +162,15 @@ class RSSReader:
         """Refresh all feeds and add new items to database."""
         if not self.db:
             return {"success": False, "message": "Database not available"}
-            
-        if not self.feeds:
+        
+        # Get feed URLs from database
+        feed_urls = self.get_feed_urls()
+        if not feed_urls:
             return {"success": False, "message": "No feeds to refresh"}
         
         total_new = 0
         
-        for url in self.feeds[:]:
+        for url in feed_urls:
             try:
                 response = requests.get(url, timeout=10)
                 response.raise_for_status()
@@ -411,6 +454,47 @@ def api_generate_summary(item_id):
     result = rss_reader.generate_summary(item_id)
 
     return jsonify(result)
+
+@app.route('/api/feeds')
+def get_feeds():
+    """API endpoint to get all feed URLs."""
+    if not rss_reader.db:
+        return jsonify({"success": False, "message": "Database not available"})
+    
+    try:
+        feeds = rss_reader.db.get_feed_urls()
+        return jsonify({"success": True, "feeds": feeds})
+    except Exception as e:
+        return jsonify({"success": False, "message": f"Error getting feeds: {str(e)}"})
+
+@app.route('/api/feeds', methods=['POST'])
+def add_feed_with_details():
+    """API endpoint to add a new feed with title and description."""
+    data = request.get_json()
+    url = data.get('url', '').strip()
+    title = data.get('title', '').strip()
+    description = data.get('description', '').strip()
+    
+    if not url:
+        return jsonify({"success": False, "message": "URL is required"})
+    
+    result = rss_reader.add_feed(url, title, description)
+    return jsonify(result)
+
+@app.route('/api/feeds/<path:feed_url>', methods=['DELETE'])
+def remove_feed(feed_url):
+    """API endpoint to remove a feed URL."""
+    if not rss_reader.db:
+        return jsonify({"success": False, "message": "Database not available"})
+    
+    try:
+        success = rss_reader.db.remove_feed_url(feed_url)
+        if success:
+            return jsonify({"success": True, "message": "Feed removed successfully"})
+        else:
+            return jsonify({"success": False, "message": "Feed not found"})
+    except Exception as e:
+        return jsonify({"success": False, "message": f"Error removing feed: {str(e)}"})
 
 if __name__ == '__main__':
     app.run(debug=True, host='127.0.0.1', port=5000)

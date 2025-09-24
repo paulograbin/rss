@@ -248,6 +248,95 @@ class FeedItemDatabase:
         except Exception as e:
             raise DatabaseError(f"Error cleaning up old items: {e}")
     
+    def add_feed_url(self, url: str, title: str = "", description: str = "") -> bool:
+        """
+        Add a new feed URL to the feeds collection.
+        Returns True if added, False if already exists.
+        """
+        try:
+            feeds_collection = self.db['feed_urls']
+            
+            # Check if feed already exists
+            existing = feeds_collection.find_one({"url": url})
+            if existing:
+                return False
+            
+            document = {
+                "url": url,
+                "title": title or url,
+                "description": description,
+                "added_at": datetime.utcnow(),
+                "last_fetched": None,
+                "active": True,
+                "error_count": 0,
+                "last_error": None
+            }
+            
+            result = feeds_collection.insert_one(document)
+            return bool(result.inserted_id)
+            
+        except Exception as e:
+            raise DatabaseError(f"Error adding feed URL: {e}")
+    
+    def get_feed_urls(self, active_only: bool = True) -> List[Dict[str, Any]]:
+        """Get all feed URLs."""
+        try:
+            feeds_collection = self.db['feed_urls']
+            query = {"active": True} if active_only else {}
+            
+            cursor = feeds_collection.find(query).sort("added_at", DESCENDING)
+            feeds = []
+            
+            for doc in cursor:
+                doc["_id"] = str(doc["_id"])
+                if "added_at" in doc and doc["added_at"]:
+                    doc["added_at"] = doc["added_at"].isoformat()
+                if "last_fetched" in doc and doc["last_fetched"]:
+                    doc["last_fetched"] = doc["last_fetched"].isoformat()
+                feeds.append(doc)
+            
+            return feeds
+            
+        except Exception as e:
+            raise DatabaseError(f"Error retrieving feed URLs: {e}")
+    
+    def remove_feed_url(self, url: str) -> bool:
+        """Remove a feed URL (mark as inactive)."""
+        try:
+            feeds_collection = self.db['feed_urls']
+            result = feeds_collection.update_one(
+                {"url": url},
+                {"$set": {"active": False}}
+            )
+            return result.modified_count > 0
+            
+        except Exception as e:
+            raise DatabaseError(f"Error removing feed URL: {e}")
+    
+    def update_feed_status(self, url: str, last_fetched: datetime = None, error: str = None) -> bool:
+        """Update feed fetch status."""
+        try:
+            feeds_collection = self.db['feed_urls']
+            update_data = {}
+            
+            if last_fetched:
+                update_data["last_fetched"] = last_fetched
+                update_data["error_count"] = 0
+                update_data["last_error"] = None
+            
+            if error:
+                update_data["last_error"] = error
+                update_data["$inc"] = {"error_count": 1}
+            
+            result = feeds_collection.update_one(
+                {"url": url},
+                {"$set": update_data} if not error else {"$set": {k: v for k, v in update_data.items() if k != "$inc"}, "$inc": update_data["$inc"]}
+            )
+            return result.modified_count > 0
+            
+        except Exception as e:
+            raise DatabaseError(f"Error updating feed status: {e}")
+
     def close_connection(self):
         """Close the database connection."""
         if self.client:

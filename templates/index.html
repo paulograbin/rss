@@ -459,6 +459,187 @@
             color: #495057;
         }
 
+        /* Modal Styles */
+        .modal {
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background-color: white;
+            margin: 2% auto;
+            padding: 0;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 800px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            animation: modalFadeIn 0.3s ease-out;
+        }
+
+        @keyframes modalFadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-50px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            border-bottom: 1px solid #dee2e6;
+            background-color: #f8f9fa;
+            border-radius: 10px 10px 0 0;
+        }
+
+        .modal-header h2 {
+            margin: 0;
+            color: #495057;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #6c757d;
+            padding: 0;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: all 0.3s;
+        }
+
+        .modal-close:hover {
+            background-color: #dee2e6;
+            color: #495057;
+        }
+
+        .modal-body {
+            padding: 20px;
+        }
+
+        .add-feed-form {
+            margin-bottom: 30px;
+            padding: 20px;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+        }
+
+        .add-feed-form h3 {
+            margin: 0 0 15px 0;
+            color: #495057;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #dee2e6;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #007bff;
+        }
+
+        .existing-feeds h3 {
+            margin: 0 0 15px 0;
+            color: #495057;
+        }
+
+        .feed-item {
+            background: white;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 15px;
+        }
+
+        .feed-info {
+            flex: 1;
+        }
+
+        .feed-title {
+            font-weight: 600;
+            color: #212529;
+            margin-bottom: 5px;
+        }
+
+        .feed-url {
+            color: #007bff;
+            font-size: 14px;
+            word-break: break-all;
+            margin-bottom: 5px;
+        }
+
+        .feed-description {
+            color: #6c757d;
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+
+        .feed-meta {
+            display: flex;
+            gap: 15px;
+            font-size: 12px;
+            color: #6c757d;
+        }
+
+        .feed-actions {
+            display: flex;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .btn-danger {
+            background-color: #dc3545;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background-color: #c82333;
+        }
+
+        .btn-xs {
+            padding: 4px 8px;
+            font-size: 12px;
+        }
+
         @media (max-width: 768px) {
             .container {
                 padding: 10px;
@@ -485,6 +666,20 @@
             .item-actions {
                 flex-wrap: wrap;
             }
+
+            .modal-content {
+                width: 95%;
+                margin: 10px auto;
+            }
+
+            .feed-item {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .feed-actions {
+                justify-content: flex-end;
+            }
         }
     </style>
 </head>
@@ -500,6 +695,7 @@
                 <input type="url" id="feedUrl" class="feed-input" placeholder="Enter RSS feed URL (e.g., https://feeds.bbci.co.uk/news/rss.xml)" />
                 <button id="addFeedBtn" class="btn btn-primary">➕ Add Feed</button>
                 <button id="refreshBtn" class="btn btn-secondary">🔄 Refresh All</button>
+                <button id="manageFeedsBtn" class="btn btn-secondary">⚙️ Manage Feeds</button>
             </div>
 
             <div class="filter-section">
@@ -518,6 +714,44 @@
                     <div class="stat-item">
                         <span>📬 Unread:</span>
                         <span class="stat-number" id="unreadCount">0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Feed Management Modal -->
+        <div id="feedModal" class="modal" style="display: none;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2>⚙️ Manage RSS Feeds</h2>
+                    <button class="modal-close" onclick="app.closeFeedModal()">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="add-feed-form">
+                        <h3>➕ Add New Feed</h3>
+                        <div class="form-group">
+                            <label for="newFeedUrl">Feed URL *</label>
+                            <input type="url" id="newFeedUrl" placeholder="https://example.com/feed.xml" required />
+                        </div>
+                        <div class="form-group">
+                            <label for="newFeedTitle">Title (optional)</label>
+                            <input type="text" id="newFeedTitle" placeholder="Feed display name" />
+                        </div>
+                        <div class="form-group">
+                            <label for="newFeedDescription">Description (optional)</label>
+                            <input type="text" id="newFeedDescription" placeholder="Brief description of the feed" />
+                        </div>
+                        <button id="addNewFeedBtn" class="btn btn-primary">➕ Add Feed</button>
+                    </div>
+                    
+                    <div class="existing-feeds">
+                        <h3>📋 Current Feeds</h3>
+                        <div id="feedsList">
+                            <div class="loading">
+                                <div class="spinner"></div>
+                                Loading feeds...
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -565,6 +799,24 @@
                 this.feedUrlInput.addEventListener('keypress', (e) => {
                     if (e.key === 'Enter') {
                         this.addFeed();
+                    }
+                });
+
+                // Feed management modal events
+                document.getElementById('manageFeedsBtn').addEventListener('click', () => this.openFeedModal());
+                document.getElementById('addNewFeedBtn').addEventListener('click', () => this.addFeedFromModal());
+                
+                // Close modal when clicking outside
+                document.getElementById('feedModal').addEventListener('click', (e) => {
+                    if (e.target.id === 'feedModal') {
+                        this.closeFeedModal();
+                    }
+                });
+
+                // Enter key support in modal form
+                document.getElementById('newFeedUrl').addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') {
+                        this.addFeedFromModal();
                     }
                 });
             }
@@ -875,6 +1127,142 @@
                 }
                 
                 return html;
+            }
+
+            // Feed Management Modal Methods
+            async openFeedModal() {
+                document.getElementById('feedModal').style.display = 'block';
+                document.body.style.overflow = 'hidden'; // Prevent background scrolling
+                await this.loadFeeds();
+            }
+
+            closeFeedModal() {
+                document.getElementById('feedModal').style.display = 'none';
+                document.body.style.overflow = ''; // Restore scrolling
+                this.clearModalForm();
+            }
+
+            clearModalForm() {
+                document.getElementById('newFeedUrl').value = '';
+                document.getElementById('newFeedTitle').value = '';
+                document.getElementById('newFeedDescription').value = '';
+            }
+
+            async loadFeeds() {
+                const feedsList = document.getElementById('feedsList');
+                feedsList.innerHTML = '<div class="loading"><div class="spinner"></div>Loading feeds...</div>';
+
+                try {
+                    const response = await fetch('/api/feeds');
+                    const data = await response.json();
+
+                    if (data.success && data.feeds) {
+                        this.renderFeeds(data.feeds);
+                    } else {
+                        feedsList.innerHTML = '<p>Error loading feeds: ' + (data.message || 'Unknown error') + '</p>';
+                    }
+                } catch (error) {
+                    feedsList.innerHTML = '<p>Error loading feeds: ' + error.message + '</p>';
+                }
+            }
+
+            renderFeeds(feeds) {
+                const feedsList = document.getElementById('feedsList');
+
+                if (feeds.length === 0) {
+                    feedsList.innerHTML = `
+                        <div class="empty-state">
+                            <h3>📭 No feeds configured</h3>
+                            <p>Add your first RSS feed using the form above.</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                feedsList.innerHTML = feeds.map(feed => `
+                    <div class="feed-item">
+                        <div class="feed-info">
+                            <div class="feed-title">${this.escapeHtml(feed.title)}</div>
+                            <div class="feed-url">${this.escapeHtml(feed.url)}</div>
+                            ${feed.description ? `<div class="feed-description">${this.escapeHtml(feed.description)}</div>` : ''}
+                            <div class="feed-meta">
+                                <span>Added: ${new Date(feed.added_at).toLocaleDateString()}</span>
+                                ${feed.last_fetched ? `<span>Last fetched: ${new Date(feed.last_fetched).toLocaleDateString()}</span>` : '<span>Never fetched</span>'}
+                                ${feed.error_count > 0 ? `<span style="color: #dc3545;">Errors: ${feed.error_count}</span>` : ''}
+                            </div>
+                        </div>
+                        <div class="feed-actions">
+                            <button class="btn btn-danger btn-xs" onclick="app.removeFeed('${feed.url}')">🗑️ Remove</button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            async addFeedFromModal() {
+                const url = document.getElementById('newFeedUrl').value.trim();
+                const title = document.getElementById('newFeedTitle').value.trim();
+                const description = document.getElementById('newFeedDescription').value.trim();
+
+                if (!url) {
+                    this.showMessage('Please enter a feed URL', 'error');
+                    return;
+                }
+
+                const addButton = document.getElementById('addNewFeedBtn');
+                this.setLoading(addButton, true);
+
+                try {
+                    const response = await fetch('/api/feeds', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ 
+                            url: url,
+                            title: title,
+                            description: description
+                        })
+                    });
+
+                    const result = await response.json();
+
+                    if (result.success) {
+                        this.showMessage(result.message, 'success');
+                        this.clearModalForm();
+                        await this.loadFeeds(); // Refresh feeds list
+                        this.loadItems(); // Refresh main items view
+                    } else {
+                        this.showMessage(result.message, 'error');
+                    }
+                } catch (error) {
+                    this.showMessage('Error adding feed: ' + error.message, 'error');
+                } finally {
+                    this.setLoading(addButton, false);
+                }
+            }
+
+            async removeFeed(feedUrl) {
+                if (!confirm('Are you sure you want to remove this feed? This will not delete existing articles.')) {
+                    return;
+                }
+
+                try {
+                    const response = await fetch(`/api/feeds/${encodeURIComponent(feedUrl)}`, {
+                        method: 'DELETE'
+                    });
+
+                    const result = await response.json();
+
+                    if (result.success) {
+                        this.showMessage(result.message, 'success');
+                        await this.loadFeeds(); // Refresh feeds list
+                        this.loadItems(); // Refresh main items view
+                    } else {
+                        this.showMessage(result.message, 'error');
+                    }
+                } catch (error) {
+                    this.showMessage('Error removing feed: ' + error.message, 'error');
+                }
             }
         }
 
