@@ -2,21 +2,30 @@
 """
 RSS Reader Web Application
 A Flask-based web application for reading multiple RSS feeds and managing read status.
+Now with MongoDB Atlas for persistent storage and historical archiving.
 """
-from sys import int_info
 
 from flask import Flask, render_template, request, jsonify
 import feedparser
 import requests
 from datetime import datetime
 from urllib.parse import urlparse
-import json
-import os
-import hashlib
 import threading
 import time
-import asyncio
-from concurrent.futures import ThreadPoolExecutor
+import atexit
+from database import get_database, close_database, DatabaseError
+from dotenv import load_dotenv
+import os
+from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.triggers.interval import IntervalTrigger
+import logging
+
+# Load environment variables
+load_dotenv()
+
+# Configure logging for scheduler
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 
@@ -32,96 +41,25 @@ except Exception as e:
 
 app = Flask(__name__)
 
-class FeedItem:
-    """Represents a single RSS feed item."""
-    
-    def __init__(self, title, link, published, source, description="", content=""):
-        self.title = title
-        self.link = link
-        self.published = published
-        self.source = source
-        self.description = description
-        self.content = content  # Full article content when available
-        self.is_read = False
-        self.summary = None
-        self.id = self.generate_unique_id()
-    
-    def generate_unique_id(self):
-        """Generate a unique identifier for this feed item."""
-        content = f"{self.link}_{self.title}_{self.source}"
-        return hashlib.md5(content.encode('utf-8')).hexdigest()
-    
-    def to_dict(self):
-        """Convert the FeedItem to a dictionary for JSON serialization."""
-        return {
-            'id': self.id,
-            'title': self.title,
-            'link': self.link,
-            'published': self.published,
-            'source': self.source,
-            'description': self.description,
-            'content': self.content,
-            'is_read': self.is_read,
-            'summary': self.summary
-        }
-
 class RSSReader:
-    """RSS Reader backend logic."""
+    """RSS Reader backend logic with MongoDB storage."""
     
     def __init__(self):
-        self.feeds = []
-        self.feed_items = []
-        self.storage_file = "rss_reader_data.json"
-        self.load_read_status()
-        
-        # Add default feeds
-        default_feeds = [
-            "https://braziljournal.com/feed",
-        ]
-        
-        for feed_url in default_feeds:
-            self.add_feed(feed_url)
-    
-    def save_read_status(self):
-        """Save the read status, summaries, titles, and links of all items to a JSON file."""
         try:
-            item_data = {}
-            for item in self.feed_items:
-                item_data[item.id] = {
-                    'is_read': item.is_read,
-                    'summary': item.summary,
-                    'title': item.title,
-                    'link': item.link,
-                    'source': item.source,
-                    'published': item.published
-                }
-            
-            with open(self.storage_file, 'w', encoding='utf-8') as f:
-                json.dump(item_data, f, indent=2)
-        except Exception as e:
-            print(f"Error saving data: {e}")
-    
-    def load_read_status(self):
-        """Load the saved item data including read status, summaries, titles, and links from JSON file."""
-        try:
-            if os.path.exists(self.storage_file):
-                with open(self.storage_file, 'r', encoding='utf-8') as f:
-                    self.saved_item_data = json.load(f)
-            else:
-                self.saved_item_data = {}
-        except Exception as e:
-            print(f"Error loading data: {e}")
-            self.saved_item_data = {}
-    
-    def apply_saved_read_status(self):
-        """Apply the saved read status to newly loaded items."""
-        for item in self.feed_items:
-            if item.id in self.saved_item_data:
-                item.is_read = self.saved_item_data[item.id].get('is_read', False)
-                item.summary = self.saved_item_data[item.id].get('summary', None)
+            self.db = get_database()
+            self.feeds = [
+                "https://braziljournal.com/feed",
+            ]
+            print("RSS Reader initialized with MongoDB Atlas")
+        except DatabaseError as e:
+            print(f"Database initialization error: {e}")
+            self.db = None
     
     def add_feed(self, url):
-        """Add a new RSS feed."""
+        """Add a new RSS feed and fetch its items."""
+        if not self.db:
+            return {"success": False, "message": "Database not available"}
+            
         if url in self.feeds:
             return {"success": False, "message": "Feed already exists"}
         
@@ -143,9 +81,9 @@ class RSSReader:
             # Add to feeds list
             self.feeds.append(url)
             
-            # Parse feed items
+            # Parse and store feed items
             source_name = feed.feed.get('title', urlparse(url).netloc)
-            new_items = []
+            new_items_count = 0
             
             for entry in feed.entries:
                 title = entry.get('title', 'No title')
@@ -163,31 +101,27 @@ class RSSReader:
                 # Extract full content if available
                 content = ""
                 if 'content' in entry and entry.content:
-                    # Handle multiple content entries
                     if isinstance(entry.content, list) and entry.content:
                         content = entry.content[0].get('value', '')
                     else:
                         content = entry.content.get('value', '')
                 elif 'summary' in entry and len(entry.summary) > len(description):
-                    # Sometimes full content is in summary field
                     content = entry.summary
                 
-                item = FeedItem(title, link, published, source_name, description, content)
-                
-                # Check if item already exists
-                if not any(existing.id == item.id for existing in self.feed_items):
-                    new_items.append(item)
+                # Add to database
+                if self.db.add_feed_item(title, link, published, source_name, description, content, url):
+                    new_items_count += 1
             
-            self.feed_items.extend(new_items)
-            self.apply_saved_read_status()
-            
-            return {"success": True, "message": f"Added {len(new_items)} new items from {source_name}"}
+            return {"success": True, "message": f"Added {new_items_count} new items from {source_name}"}
             
         except Exception as e:
             return {"success": False, "message": f"Error adding feed: {str(e)}"}
     
     def refresh_all_feeds(self):
-        """Refresh all feeds."""
+        """Refresh all feeds and add new items to database."""
+        if not self.db:
+            return {"success": False, "message": "Database not available"}
+            
         if not self.feeds:
             return {"success": False, "message": "No feeds to refresh"}
         
@@ -216,116 +150,118 @@ class RSSReader:
                     # Extract full content if available
                     content = ""
                     if 'content' in entry and entry.content:
-                        # Handle multiple content entries
                         if isinstance(entry.content, list) and entry.content:
                             content = entry.content[0].get('value', '')
                         else:
                             content = entry.content.get('value', '')
                     elif 'summary' in entry and len(entry.summary) > len(description):
-                        # Sometimes full content is in summary field
                         content = entry.summary
                     
-                    item = FeedItem(title, link, published, source_name, description, content)
-                    
-                    # Check if item already exists
-                    if not any(existing.id == item.id for existing in self.feed_items):
-                        self.feed_items.append(item)
+                    # Add to database
+                    if self.db.add_feed_item(title, link, published, source_name, description, content, url):
                         total_new += 1
                         
             except Exception as e:
                 print(f"Error refreshing {url}: {e}")
         
-        self.apply_saved_read_status()
         return {"success": True, "message": f"Refresh complete. {total_new} new items added."}
     
     def get_items(self, hide_read=True):
-        """Get all feed items, optionally filtering out read items."""
-        if hide_read:
-            items = [item for item in self.feed_items if not item.is_read]
-        else:
-            items = self.feed_items[:]
+        """Get all feed items from database."""
+        if not self.db:
+            return []
         
-        # Sort by published date (newest first)
-        items.sort(key=lambda x: x.published, reverse=True)
-        
-        return [item.to_dict() for item in items]
+        try:
+            items = self.db.get_feed_items(hide_read=hide_read, limit=100)
+            # Convert database format to match expected API format
+            for item in items:
+                item['id'] = item['item_id']  # Frontend expects 'id' field
+            return items
+        except DatabaseError as e:
+            print(f"Error getting items: {e}")
+            return []
     
     def mark_item_read(self, item_id, is_read):
         """Mark an item as read or unread."""
-        for item in self.feed_items:
-            if item.id == item_id:
-                item.is_read = is_read
-                self.save_read_status()
-                return {"success": True, "message": f"Item marked as {'read' if is_read else 'unread'}"}
+        if not self.db:
+            return {"success": False, "message": "Database not available"}
         
-        return {"success": False, "message": "Item not found"}
+        try:
+            success = self.db.mark_item_read(item_id, is_read)
+            if success:
+                return {"success": True, "message": f"Item marked as {'read' if is_read else 'unread'}"}
+            else:
+                return {"success": False, "message": "Item not found"}
+        except DatabaseError as e:
+            return {"success": False, "message": f"Database error: {str(e)}"}
     
     def get_stats(self):
         """Get statistics about the feeds."""
-        total = len(self.feed_items)
-        unread = len([item for item in self.feed_items if not item.is_read])
-        return {"total": total, "unread": unread}
+        if not self.db:
+            return {"total": 0, "unread": 0}
+        
+        try:
+            return self.db.get_stats()
+        except DatabaseError as e:
+            print(f"Error getting stats: {e}")
+            return {"total": 0, "unread": 0}
     
     def generate_summary(self, item_id):
-        print(f"Generating summary {AI_AVAILABLE} for item {item_id}")
-
         """Generate a summary for a specific feed item."""
-        for item in self.feed_items:
-            if item.id == item_id:
+        if not self.db:
+            return {"success": False, "message": "Database not available"}
+        
+        try:
+            item = self.db.get_item_by_id(item_id)
+            if not item:
+                return {"success": False, "message": "Item not found"}
+            
+            if AI_AVAILABLE and bedrock:
                 try:
-                    if AI_AVAILABLE and bedrock:
-                        system_list = [
-                            {"text": "You should generate a simple yet very descriptive summary of the news articles"}
-                        ]
+                    system_list = [
+                        {"text": "You should generate a simple yet very descriptive summary of the news articles"}
+                    ]
 
-                        # Use full content if available, otherwise fall back to title and description
-                        content_to_summarize = item.content if item.content and item.content.strip() else item.description
-                        
-                        # Define one or more messages using the "user" and "assistant" roles.
-                        message_list = [
-                            {
-                                "role": "user",
-                                "content": [
-                                    {
-                                        "text": f"Please create a concise summary of this article. Content: {content_to_summarize}"
-                                    }
-                                ]
-                            },
-                        ]
+                    # Use full content if available, otherwise fall back to title and description
+                    content_to_summarize = item.get('content', '') if item.get('content', '').strip() else item.get('description', '')
+                    
+                    message_list = [
+                        {
+                            "role": "user",
+                            "content": [
+                                {
+                                    "text": f"Please create a concise summary of this article. Content: {content_to_summarize}"
+                                }
+                            ]
+                        },
+                    ]
 
-                        # Configure the inference parameters.
-                        inf_params = {"maxTokens": 500, "temperature": 0.7}
+                    inf_params = {"maxTokens": 500, "temperature": 0.7}
 
-                        # Get the response from the model
-                        response = bedrock.converse(
-                            messages=message_list,
-                            system=system_list,
-                            inferenceConfig=inf_params
-                        )
-                        print(f"summary for {item.title}, {item.description}")
-                        print("")
-                        summary_text = response['output']['message']['content'][0]['text']
-                        print(f"generated summary {summary_text}")
-
-                        if summary_text:
-                            item.summary = summary_text
-                            self.save_read_status()
-
+                    response = bedrock.converse(
+                        messages=message_list,
+                        system=system_list,
+                        inferenceConfig=inf_params
+                    )
+                    
+                    summary_text = response['output']['message']['content'][0]['text']
+                    
+                    if summary_text:
+                        self.db.update_item_summary(item_id, summary_text)
                         return {"success": True, "summary": summary_text}
-                    else:
-                        print("else")
-                        # Use fallback summarization when AI is not available
-                        content_for_fallback = item.content if item.content and item.content.strip() else item.description
-                        fallback_summary = generate_article_summary(item.title, content_for_fallback)
-                        return {"success": True, "summary": fallback_summary}
                         
                 except Exception as e:
-                    # If AI fails, use fallback
-                    print(f"exception!!!! {e}")
-                    fallback_summary = generate_article_summary(item.title, item.description)
-                    return {"success": True, "summary": fallback_summary}
-        
-        return {"success": False, "message": "Item not found"}
+                    print(f"AI summarization failed: {e}")
+                    # Fall through to fallback
+            
+            # Fallback summarization
+            content_for_fallback = item.get('content', '') if item.get('content', '').strip() else item.get('description', '')
+            fallback_summary = generate_article_summary(item.get('title', ''), content_for_fallback)
+            self.db.update_item_summary(item_id, fallback_summary)
+            return {"success": True, "summary": fallback_summary}
+            
+        except DatabaseError as e:
+            return {"success": False, "message": f"Database error: {str(e)}"}
 
 # AI Summarization Functions
 def generate_article_summary(title, description):
@@ -364,13 +300,71 @@ def create_simple_summary(content):
     return '. '.join(summary_sentences) + '.' if summary_sentences else "No summary available."
 
 
+# Background scheduler for automatic feed refresh
+def scheduled_feed_refresh():
+    """Background job to refresh all feeds periodically."""
+    try:
+        logger.info("Starting scheduled feed refresh...")
+        result = rss_reader.refresh_all_feeds()
+        if result["success"]:
+            logger.info(f"Scheduled refresh completed: {result['message']}")
+        else:
+            logger.error(f"Scheduled refresh failed: {result['message']}")
+    except Exception as e:
+        logger.error(f"Error in scheduled feed refresh: {e}")
+
 # Initialize the RSS reader
 rss_reader = RSSReader()
+
+# Initialize and start the background scheduler
+scheduler = BackgroundScheduler()
+scheduler.start()
+
+# Schedule feed refresh every hour (this solves the RSS feed limitation problem!)
+scheduler.add_job(
+    func=scheduled_feed_refresh,
+    trigger=IntervalTrigger(hours=1),
+    id='feed_refresh_job',
+    name='Refresh RSS feeds',
+    replace_existing=True
+)
+
+# Also run an initial refresh when the app starts
+def initial_feed_refresh():
+    """Run initial feed refresh in a separate thread to avoid blocking startup."""
+    time.sleep(5)  # Wait a bit for the app to fully start
+    scheduled_feed_refresh()
+
+# Start initial refresh in background thread
+initial_refresh_thread = threading.Thread(target=initial_feed_refresh, daemon=True)
+initial_refresh_thread.start()
+
+# Shut down the scheduler when exiting the app
+atexit.register(lambda: scheduler.shutdown())
+
+logger.info("RSS Reader started with automatic feed refresh every hour")
 
 @app.route('/')
 def index():
     """Serve the main page."""
     return render_template('index.html')
+
+@app.route('/api/scheduler/status')
+def scheduler_status():
+    """API endpoint to get scheduler status."""
+    jobs = []
+    for job in scheduler.get_jobs():
+        jobs.append({
+            'id': job.id,
+            'name': job.name,
+            'next_run': job.next_run_time.isoformat() if job.next_run_time else None,
+            'trigger': str(job.trigger)
+        })
+    
+    return jsonify({
+        "scheduler_running": scheduler.running,
+        "jobs": jobs
+    })
 
 @app.route('/api/items')
 def get_items():
