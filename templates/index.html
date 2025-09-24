@@ -685,7 +685,7 @@
                         ${item.content && item.content.trim() !== '' ? `
                             <div class="item-content" id="content-${item.id}" style="display: none;">
                                 <h4>📄 Full Content:</h4>
-                                <div class="content-text">${this.escapeHtml(item.content)}</div>
+                                <div class="content-text">${item.content}</div>
                             </div>
                         ` : `
                             <div class="item-content" id="content-${item.id}" style="display: none;">
