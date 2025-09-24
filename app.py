@@ -483,18 +483,27 @@ def add_feed_with_details():
 
 @app.route('/api/feeds/<path:feed_url>', methods=['DELETE'])
 def remove_feed(feed_url):
-    """API endpoint to remove a feed URL."""
+    """API endpoint to remove a feed URL and all its articles."""
     if not rss_reader.db:
         return jsonify({"success": False, "message": "Database not available"})
     
     try:
-        success = rss_reader.db.remove_feed_url(feed_url)
-        if success:
-            return jsonify({"success": True, "message": "Feed removed successfully"})
-        else:
-            return jsonify({"success": False, "message": "Feed not found"})
+        result = rss_reader.db.remove_feed_with_articles(feed_url)
+        return jsonify(result)
     except Exception as e:
         return jsonify({"success": False, "message": f"Error removing feed: {str(e)}"})
+
+@app.route('/api/feeds/<path:feed_url>/count')
+def get_feed_article_count(feed_url):
+    """API endpoint to get article count for a specific feed."""
+    if not rss_reader.db:
+        return jsonify({"success": False, "message": "Database not available"})
+    
+    try:
+        count = rss_reader.db.get_feed_article_count(feed_url)
+        return jsonify({"success": True, "count": count})
+    except Exception as e:
+        return jsonify({"success": False, "message": f"Error getting article count: {str(e)}"})
 
 if __name__ == '__main__':
     app.run(debug=True, host='127.0.0.1', port=5000)

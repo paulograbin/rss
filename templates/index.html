@@ -1242,11 +1242,28 @@
             }
 
             async removeFeed(feedUrl) {
-                if (!confirm('Are you sure you want to remove this feed? This will not delete existing articles.')) {
-                    return;
-                }
-
                 try {
+                    // First get the article count to show in confirmation
+                    const countResponse = await fetch(`/api/feeds/${encodeURIComponent(feedUrl)}/count`);
+                    const countData = await countResponse.json();
+                    
+                    let articleCount = 0;
+                    if (countData.success) {
+                        articleCount = countData.count;
+                    }
+
+                    // Enhanced confirmation dialog with article count
+                    const confirmMessage = articleCount > 0 
+                        ? `Are you sure you want to remove this feed?\n\nThis will permanently delete:\n• The feed subscription\n• All ${articleCount} articles from this feed\n\nThis action cannot be undone.`
+                        : 'Are you sure you want to remove this feed?\n\nThis action cannot be undone.';
+                    
+                    if (!confirm(confirmMessage)) {
+                        return;
+                    }
+
+                    // Show loading state
+                    this.showMessage('Removing feed and articles...', 'success');
+
                     const response = await fetch(`/api/feeds/${encodeURIComponent(feedUrl)}`, {
                         method: 'DELETE'
                     });

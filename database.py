@@ -313,6 +313,72 @@ class FeedItemDatabase:
         except Exception as e:
             raise DatabaseError(f"Error removing feed URL: {e}")
     
+    def remove_feed_with_articles(self, url: str) -> Dict[str, Any]:
+        """
+        Completely remove a feed and all its articles permanently.
+        Returns: {"success": bool, "deleted": {"feed": int, "articles": int}, "message": str}
+        """
+        try:
+            feeds_collection = self.db['feed_urls']
+            
+            # First, get the feed info for the response message
+            feed_doc = feeds_collection.find_one({"url": url})
+            if not feed_doc:
+                return {
+                    "success": False,
+                    "message": "Feed not found",
+                    "deleted": {"feed": 0, "articles": 0}
+                }
+            
+            feed_title = feed_doc.get("title", url)
+            
+            # Count articles before deleting them using the source field
+            article_count = self.collection.count_documents({"source": feed_title})
+            
+            # Delete all articles from this feed using the source field
+            article_result = self.collection.delete_many({"source": feed_title})
+            articles_deleted = article_result.deleted_count
+            
+            # Delete the feed URL completely
+            feed_result = feeds_collection.delete_one({"url": url})
+            feed_deleted = feed_result.deleted_count
+            
+            if feed_deleted > 0:
+                message = f"Feed '{feed_title}' removed successfully"
+                if articles_deleted > 0:
+                    message += f" along with {articles_deleted} articles"
+                
+                return {
+                    "success": True,
+                    "message": message,
+                    "deleted": {
+                        "feed": feed_deleted,
+                        "articles": articles_deleted
+                    }
+                }
+            else:
+                return {
+                    "success": False,
+                    "message": "Failed to remove feed",
+                    "deleted": {"feed": 0, "articles": 0}
+                }
+            
+        except Exception as e:
+            raise DatabaseError(f"Error removing feed with articles: {e}")
+    
+    def get_feed_article_count(self, url: str) -> int:
+        """Get the number of articles for a specific feed using the source field."""
+        try:
+            feeds_collection = self.db['feed_urls']
+            feed_doc = feeds_collection.find_one({"url": url})
+            if not feed_doc:
+                return 0
+            
+            feed_title = feed_doc.get("title", url)
+            return self.collection.count_documents({"source": feed_title})
+        except Exception as e:
+            raise DatabaseError(f"Error counting feed articles: {e}")
+    
     def update_feed_status(self, url: str, last_fetched: datetime = None, error: str = None) -> bool:
         """Update feed fetch status."""
         try:
