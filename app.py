@@ -5,20 +5,21 @@ A Flask-based web application for reading multiple RSS feeds and managing read s
 Now with MongoDB Atlas for persistent storage and historical archiving.
 """
 
-from flask import Flask, render_template, request, jsonify
-import feedparser
-import requests
-from datetime import datetime
-from urllib.parse import urlparse
+import atexit
+import logging
 import threading
 import time
-import atexit
-from database import get_database, close_database, DatabaseError
-from dotenv import load_dotenv
-import os
+from datetime import datetime
+from urllib.parse import urlparse
+
+import feedparser
+import requests
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.interval import IntervalTrigger
-import logging
+from dotenv import load_dotenv
+from flask import Flask, render_template, request, jsonify
+
+from database import get_database, DatabaseError
 
 # Load environment variables
 load_dotenv()
@@ -31,10 +32,15 @@ logger = logging.getLogger(__name__)
 
 try:
     from gen_ai_hub.proxy.native.amazon.clients import Session
-    bedrock = Session().client(model_name="amazon--nova-lite")
+    bedrock = Session().client(model_name="anthropic--claude-4-sonnet")
+    # bedrock = Session().client(model_name="gpt-5")
     AI_AVAILABLE = True
+
+    print("AI functionality available!!!")
+
 except Exception as e:
     print(f"Warning: AI functionality not available: {e}")
+    logger.error(f"AI functionality not available: {e}")
     bedrock = None
     AI_AVAILABLE = False
 
@@ -258,7 +264,7 @@ class RSSReader:
             item = self.db.get_item_by_id(item_id)
             if not item:
                 return {"success": False, "message": "Item not found"}
-            
+
             if AI_AVAILABLE and bedrock:
                 try:
                     system_list = [
@@ -296,51 +302,12 @@ class RSSReader:
                 except Exception as e:
                     print(f"AI summarization failed: {e}")
                     # Fall through to fallback
-            
+
             # Fallback summarization
-            content_for_fallback = item.get('content', '') if item.get('content', '').strip() else item.get('description', '')
-            fallback_summary = generate_article_summary(item.get('title', ''), content_for_fallback)
-            self.db.update_item_summary(item_id, fallback_summary)
-            return {"success": True, "summary": fallback_summary}
-            
+            return {"success": False, "message": "AI not available"}
         except DatabaseError as e:
             return {"success": False, "message": f"Database error: {str(e)}"}
 
-# AI Summarization Functions
-def generate_article_summary(title, description):
-    """Generate a summary using AI models."""
-    try:
-        if AI_AVAILABLE:
-            # This would use the Generative AI Hub SDK when available
-            # For now, fall back to simple summarization
-            pass
-        
-        # Simple fallback summarization that always works
-        content = f"Title: {title}\n\nContent: {description}"
-        summary = create_simple_summary(content)
-        return summary
-        
-    except Exception as e:
-        print(f"Error in AI summarization: {e}")
-        return create_simple_summary(f"Title: {title}")
-
-def create_simple_summary(content):
-    """Create a simple extractive summary as fallback."""
-    # Remove HTML tags if present
-    import re
-    clean_content = re.sub('<[^<]+?>', '', content)
-    
-    # Split into sentences
-    sentences = clean_content.split('.')
-    
-    # Take first 2-3 meaningful sentences
-    summary_sentences = []
-    for sentence in sentences[:3]:
-        sentence = sentence.strip()
-        if len(sentence) > 20:  # Only meaningful sentences
-            summary_sentences.append(sentence)
-    
-    return '. '.join(summary_sentences) + '.' if summary_sentences else "No summary available."
 
 
 # Background scheduler for automatic feed refresh
